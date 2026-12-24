@@ -1,7 +1,17 @@
 # MirrorGate 监测站
 
-独立项目（独立 Worker + 独立子域），实时读 Cloudflare D1，MySQL 低频归档。
-后续你计划把体系拆成「主仓库路由页 / 本监测站 / 自动路由模块」三个仓库分治。
+**附属仓库**：本仓库是 [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate) 主仓库的**监测站附属仓库**
+（独立 Worker + 独立 D1 + 独立子域 `ms.clc.ccwu.cc`），实时读 Cloudflare D1，MySQL 低频归档。
+
+体系分治为「**主仓库（路由控制台） / 本监测站 / 自动路由模块**」三个仓库：
+
+| 仓库 | 角色 | 子域 |
+| --- | --- | --- |
+| [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate)（主） | 路由控制台 + `go.` 短链 Worker + `cmd/sitegen` | `mirror.<域名>`、`go.<域名>` |
+| **本仓库** `cyqmq/mirrorgate-monitor`（监测站） | Cron 探测 + D1 实时 + MySQL 归档 + 仪表盘 | `ms.<域名>` |
+| `mirrorgate-router`（规划中） | 自动路由模块（读监测数据做路由决策） | `router.<域名>` |
+
+> **域名原则**：所有镜像相关子域挂在**同一个主域名**（如 `clc.ccwu.cc`），其余域名不挂镜像子域。
 
 ## 架构
 
@@ -133,3 +143,7 @@ Worker 的 `/api/mirrors` 暴露它，归档时写入 MySQL。每个镜像可填
 - `npm run baseline` 拉取并写入 `../mirrorgate/site/data/baseline.monitor.json`
   （map：`{ <镜像id>: { source:"monitor", checkedAt, status, latencyMs, speedBps, reliability } }`），
   供 mirrorgate 的 `sitegen` 合并进其 `mirrors.json`，替代/并列 Globalping 基线。
+
+> 自托管部署（D1 / MySQL / Workers / GitHub Actions secrets / 域名绑定 / 基线联动）见本仓库
+> [`SELF-HOSTING.md`](SELF-HOSTING.md)；主仓库 [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate)
+> 的 `SELF-HOSTING.md` 覆盖控制台、`go.` Worker 与 sitegen。
