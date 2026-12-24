@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate)（主） | 路由控制台 + `go.` 短链 Worker + `cmd/sitegen` | `mirror.<域名>`、`go.<域名>` |
 | **本仓库** `cyqmq/mirrorgate-monitor`（监测站） | Cron 探测 + D1 实时 + MySQL 归档 + 仪表盘 | `ms.<域名>` |
-| `mirrorgate-router`（规划中） | 自动路由模块（读监测数据做路由决策） | `router.<域名>` |
+| [`cyqmq/mirrorgate-router`](https://github.com/cyqmq/mirrorgate-router) | 自动路由模块：动态路由 Worker（读实时监测基线选镜像） | `router.<域名>` |
 
 > **域名原则**：所有镜像相关子域挂在**同一个主域名**（如 `clc.ccwu.cc`），其余域名不挂镜像子域。
 
