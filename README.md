@@ -55,7 +55,8 @@ curl -H "x-monitor-token: <EXPORT_TOKEN>" "http://localhost:8787/__probe"
 - 生产 D1 表已建（`npx wrangler d1 execute mirrorgate-monitor --remote --file migrations/0001_init.sql`）。
 - **Secret（不入库）**：`EXPORT_TOKEN` 是 Worker secret，不在 `wrangler.toml`。
   设置/更新：`npx wrangler secret put EXPORT_TOKEN`。
-- 再部署：`npm run deploy`。
+- **再部署**：`npm run deploy`，或 push 到 `main` 由 `.github/workflows/deploy.yml` 自动部署
+  （需仓库 secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）。
 
 ## 开源准备
 
@@ -103,6 +104,15 @@ node --env-file=.env tools/sync-to-mysql.mjs
 
 两张 MySQL 表由脚本自动创建（`CREATE TABLE IF NOT EXISTS`）。
 注意：GitHub Actions 的定时任务在仓库超过 60 天无提交的**私有**仓库会被禁用；公开仓库不受影响。
+
+## 部署 Secrets
+
+`.github/workflows/deploy.yml` 需要（Settings → Secrets and variables → Actions）：
+
+| Secret | 说明 |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | 账号级 API Token（Workers Scripts:Edit + D1:Edit） |
+| `CLOUDFLARE_ACCOUNT_ID` | `e04a3494a44833cc95ad8b382b9c0eae`（绕过 wrangler 的 `/memberships` 调用） |
 
 ## 镜像元数据（`data/mirrors-meta.json`）
 
