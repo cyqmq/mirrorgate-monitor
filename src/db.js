@@ -84,7 +84,9 @@ export async function insertProbe(db, p) {
 export async function latestPerMirror(db, sinceMs) {
   const rows = await db
     .prepare(
-      `SELECT mirror_id AS id, at, ok, reachable, throttled, latency_ms, speed_bps, status, error, server, cf_ray
+      `SELECT mirror_id AS id, at, ok, reachable, throttled,
+              latency_ms AS latencyMs, speed_bps AS speedBps, status, error,
+              server, cf_ray AS cfRay
        FROM probes
        WHERE at >= ?1
        GROUP BY mirror_id

@@ -259,7 +259,7 @@ export default {
           latencyMs: p && p.latencyMs > 0 ? p.latencyMs : 0,
           speedBps: p && p.speedBps > 0 ? p.speedBps : 0,
           server: (p && p.server) || "",
-          cfRay: (p && p.cf_ray) || "",
+          cfRay: (p && p.cfRay) || "",
           checkedAt: p ? p.at : 0,
         };
       });
