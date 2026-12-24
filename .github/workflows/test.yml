@@ -1,0 +1,31 @@
+# CI: syntax + unit tests. Runs on push/PR to the public repo.
+# (npm run sync needs the mirrorgate checkout, so it is not run here; the
+# committed src/mirrors.json is used by tests and the deployed Worker.)
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: Node syntax check
+        run: |
+          node --check src/index.js
+          node --check src/probe.js
+          node --check src/db.js
+          node --check src/lib/mirror-url.mjs
+          node --check tools/sync-to-mysql.mjs
+          node --check scripts/sync-mirrors.mjs
+          node --check scripts/pull-baseline.mjs
+      - name: Unit tests
+        run: npm test

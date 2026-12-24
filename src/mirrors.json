@@ -1,0 +1,1473 @@
+{
+  "generatedAt": "2026-12-24T15:15:28.009Z",
+  "source": "C:\\Users\\Administrator\\mirrorgate\\site\\data\\mirrors.json",
+  "catalogVersion": 2,
+  "mirrorCount": 39,
+  "probeUrls": {
+    "latency": "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-latency.txt",
+    "speed": "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-speed.bin"
+  },
+  "mirrors": [
+    {
+      "id": "gh-proxy-org",
+      "name": "gh-proxy.org",
+      "host": "gh-proxy.org",
+      "homepage": "https://gh-proxy.org/",
+      "style": "url",
+      "base": "https://gh-proxy.org/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 100,
+      "sources": [
+        "mirrorgate"
+      ],
+      "tags": [
+        "prefix",
+        "verified-2026-12"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": "Cloudflare 前，实际源站待确认"
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:55.386Z",
+        "status": "ok",
+        "latencyMs": 426,
+        "speedBps": 3657000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "gh-proxy",
+      "name": "GH-Proxy",
+      "host": "gh-proxy.com",
+      "homepage": "https://gh-proxy.com/",
+      "style": "url",
+      "base": "https://gh-proxy.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 95,
+      "sources": [
+        "mirrorgate",
+        "hiwiki"
+      ],
+      "tags": [
+        "prefix",
+        "verified-2026-12"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:17.513Z",
+        "status": "ok",
+        "latencyMs": 604,
+        "speedBps": 7618750,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "ghproxy-net",
+      "name": "ghproxy.net",
+      "host": "ghproxy.net",
+      "homepage": "https://ghproxy.net/",
+      "style": "url",
+      "base": "https://ghproxy.net/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 80,
+      "sources": [
+        "mirrorgate",
+        "hiwiki"
+      ],
+      "tags": [
+        "prefix",
+        "release",
+        "archive"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:36.629Z",
+        "status": "ok",
+        "latencyMs": 5143,
+        "speedBps": 105693.64,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "ghfast",
+      "name": "ghfast.top",
+      "host": "ghfast.top",
+      "homepage": "https://ghfast.top/",
+      "style": "url",
+      "base": "https://ghfast.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 70,
+      "sources": [
+        "mirrorgate"
+      ],
+      "tags": [
+        "prefix",
+        "release"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": "国内加速，源站/机房待确认"
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:19:07.415Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "moeyy",
+      "name": "github.moeyy.xyz",
+      "host": "github.moeyy.xyz",
+      "homepage": "https://github.moeyy.xyz/",
+      "style": "url",
+      "base": "https://github.moeyy.xyz/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 60,
+      "sources": [
+        "mirrorgate"
+      ],
+      "tags": [
+        "prefix",
+        "release"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:54:08.955Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "raw-gitmirror",
+      "name": "raw.gitmirror.com",
+      "host": "raw.gitmirror.com",
+      "homepage": "https://raw.gitmirror.com/",
+      "style": "template",
+      "base": "",
+      "template": "https://raw.gitmirror.com/{owner}/{repo}/{ref}/{path}",
+      "kinds": [
+        "raw"
+      ],
+      "priority": 50,
+      "sources": [
+        "mirrorgate"
+      ],
+      "tags": [
+        "native",
+        "raw"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "mirrorgate-probe",
+        "checkedAt": "2026-12-23T22:11:30.7284034+08:00",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": null
+      }
+    },
+    {
+      "id": "hub-gitmirror",
+      "name": "hub.gitmirror.com",
+      "host": "hub.gitmirror.com",
+      "homepage": "https://hub.gitmirror.com/",
+      "style": "url",
+      "base": "https://hub.gitmirror.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "git",
+        "web",
+        "gist",
+        "codeload"
+      ],
+      "priority": 45,
+      "sources": [
+        "mirrorgate"
+      ],
+      "tags": [
+        "prefix"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:19:27.208Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-git-yylx-win",
+      "name": "git.yylx.win",
+      "host": "git.yylx.win",
+      "homepage": "https://git.yylx.win/",
+      "style": "url",
+      "base": "https://git.yylx.win/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 40,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:10:32.376Z",
+        "status": "unknown",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-gh-monlor-com",
+      "name": "gh.monlor.com",
+      "host": "gh.monlor.com",
+      "homepage": "https://gh.monlor.com/",
+      "style": "url",
+      "base": "https://gh.monlor.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 39,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:22.605Z",
+        "status": "ok",
+        "latencyMs": 503,
+        "speedBps": 4114125,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-fastgit-cc",
+      "name": "fastgit.cc",
+      "host": "fastgit.cc",
+      "homepage": "https://fastgit.cc/",
+      "style": "url",
+      "base": "https://fastgit.cc/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 38,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:12.119Z",
+        "status": "ok",
+        "latencyMs": 472,
+        "speedBps": 91659.32,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-getgit-love8yun-eu-org",
+      "name": "getgit.love8yun.eu.org",
+      "host": "getgit.love8yun.eu.org",
+      "homepage": "https://getgit.love8yun.eu.org/",
+      "style": "host",
+      "base": "https://getgit.love8yun.eu.org/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 37,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:09:00.610Z",
+        "status": "ok",
+        "latencyMs": 382.5,
+        "speedBps": 1523750,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-777-z321-cc-cd",
+      "name": "777.z321.cc.cd",
+      "host": "777.z321.cc.cd",
+      "homepage": "https://777.z321.cc.cd/",
+      "style": "url",
+      "base": "https://777.z321.cc.cd/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 36,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:09:42.299Z",
+        "status": "ok",
+        "latencyMs": 466.5,
+        "speedBps": 1828500,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-cdn-akaere-online",
+      "name": "cdn.akaere.online",
+      "host": "cdn.akaere.online",
+      "homepage": "https://cdn.akaere.online/",
+      "style": "url",
+      "base": "https://cdn.akaere.online/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 35,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:56:28.897Z",
+        "status": "ok",
+        "latencyMs": 395,
+        "speedBps": 85078.5,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gh-acmsz-top",
+      "name": "gh.acmsz.top",
+      "host": "gh.acmsz.top",
+      "homepage": "https://gh.acmsz.top/",
+      "style": "url",
+      "base": "https://gh.acmsz.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 34,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:56:12.487Z",
+        "status": "ok",
+        "latencyMs": 539.5,
+        "speedBps": 5333625,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-down-mxw-xx-kg",
+      "name": "down.mxw.xx.kg",
+      "host": "down.mxw.xx.kg",
+      "homepage": "https://down.mxw.xx.kg/",
+      "style": "host",
+      "base": "https://down.mxw.xx.kg/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 33,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:10:11.944Z",
+        "status": "ok",
+        "latencyMs": 440,
+        "speedBps": 1465259.62,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-tvv-tw",
+      "name": "tvv.tw",
+      "host": "tvv.tw",
+      "homepage": "https://tvv.tw/",
+      "style": "host",
+      "base": "https://tvv.tw/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 32,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:19:31.807Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-gh-ddlc-top",
+      "name": "gh.ddlc.top",
+      "host": "gh.ddlc.top",
+      "homepage": "https://gh.ddlc.top/",
+      "style": "url",
+      "base": "https://gh.ddlc.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 31,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:11:12.726Z",
+        "status": "throttled",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-g-z321-cc-cd",
+      "name": "g.z321.cc.cd",
+      "host": "g.z321.cc.cd",
+      "homepage": "https://g.z321.cc.cd/",
+      "style": "url",
+      "base": "https://g.z321.cc.cd/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 30,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:10:53.729Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-gh-idayer-com",
+      "name": "gh.idayer.com",
+      "host": "gh.idayer.com",
+      "homepage": "https://gh.idayer.com/",
+      "style": "url",
+      "base": "https://gh.idayer.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 29,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:10:04.458Z",
+        "status": "ok",
+        "latencyMs": 450,
+        "speedBps": 1777875,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-api-gitproxy-dev",
+      "name": "api.gitproxy.dev",
+      "host": "api.gitproxy.dev",
+      "homepage": "https://api.gitproxy.dev/",
+      "style": "host",
+      "base": "https://api.gitproxy.dev/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 28,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:10:34.338Z",
+        "status": "ok",
+        "latencyMs": 480,
+        "speedBps": 1406538.46,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gh-07150721-xyz",
+      "name": "gh.07150721.xyz",
+      "host": "gh.07150721.xyz",
+      "homepage": "https://gh.07150721.xyz/",
+      "style": "url",
+      "base": "https://gh.07150721.xyz/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 27,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:21:09.563Z",
+        "status": "ok",
+        "latencyMs": 840.5,
+        "speedBps": 185352.6,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-cdn-gh-proxy-com",
+      "name": "cdn.gh-proxy.com",
+      "host": "cdn.gh-proxy.com",
+      "homepage": "https://cdn.gh-proxy.com/",
+      "style": "url",
+      "base": "https://cdn.gh-proxy.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 26,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:39.679Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-gh-noki-icu",
+      "name": "gh.noki.icu",
+      "host": "gh.noki.icu",
+      "homepage": "https://gh.noki.icu/",
+      "style": "url",
+      "base": "https://gh.noki.icu/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 25,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Google Cloud",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:10:15.608Z",
+        "status": "ok",
+        "latencyMs": 4479.5,
+        "speedBps": 18285000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-xsadwsd-kdns-fr",
+      "name": "xsadwsd.kdns.fr",
+      "host": "xsadwsd.kdns.fr",
+      "homepage": "https://xsadwsd.kdns.fr/",
+      "style": "url",
+      "base": "https://xsadwsd.kdns.fr/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 24,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T04:09:23.050Z",
+        "status": "ok",
+        "latencyMs": 437,
+        "speedBps": 1745386.36,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-ghfile-geekertao-top",
+      "name": "ghfile.geekertao.top",
+      "host": "ghfile.geekertao.top",
+      "homepage": "https://ghfile.geekertao.top/",
+      "style": "url",
+      "base": "https://ghfile.geekertao.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 23,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:08:54.251Z",
+        "status": "degraded",
+        "latencyMs": 925,
+        "speedBps": 4571250,
+        "reliability": 0.61
+      }
+    },
+    {
+      "id": "hi-gh-sixyin-com",
+      "name": "gh.sixyin.com",
+      "host": "gh.sixyin.com",
+      "homepage": "https://gh.sixyin.com/",
+      "style": "url",
+      "base": "https://gh.sixyin.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 22,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:10:00.839Z",
+        "status": "ok",
+        "latencyMs": 1622,
+        "speedBps": 3657000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-github-tbap-top",
+      "name": "github.tbap.top",
+      "host": "github.tbap.top",
+      "homepage": "https://github.tbap.top/",
+      "style": "url",
+      "base": "https://github.tbap.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 21,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:54:39.138Z",
+        "status": "ok",
+        "latencyMs": 476,
+        "speedBps": 6095000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gh-dpik-top",
+      "name": "gh.dpik.top",
+      "host": "gh.dpik.top",
+      "homepage": "https://gh.dpik.top/",
+      "style": "url",
+      "base": "https://gh.dpik.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 20,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:09:36.346Z",
+        "status": "ok",
+        "latencyMs": 753.5,
+        "speedBps": 9142500,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-free-cn-eu-org",
+      "name": "free.cn.eu.org",
+      "host": "free.cn.eu.org",
+      "homepage": "https://free.cn.eu.org/",
+      "style": "url",
+      "base": "https://free.cn.eu.org/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 19,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:19.678Z",
+        "status": "ok",
+        "latencyMs": 503,
+        "speedBps": 3657000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gg-z321-cc-cd",
+      "name": "gg.z321.cc.cd",
+      "host": "gg.z321.cc.cd",
+      "homepage": "https://gg.z321.cc.cd/",
+      "style": "url",
+      "base": "https://gg.z321.cc.cd/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 18,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T05:09:17.241Z",
+        "status": "ok",
+        "latencyMs": 455,
+        "speedBps": 1828500,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-github-ednovas-xyz",
+      "name": "github.ednovas.xyz",
+      "host": "github.ednovas.xyz",
+      "homepage": "https://github.ednovas.xyz/",
+      "style": "url",
+      "base": "https://github.ednovas.xyz/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 17,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:55:55.873Z",
+        "status": "ok",
+        "latencyMs": 610,
+        "speedBps": 3657000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-git-669966-xyz",
+      "name": "git.669966.xyz",
+      "host": "git.669966.xyz",
+      "homepage": "https://git.669966.xyz/",
+      "style": "url",
+      "base": "https://git.669966.xyz/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 16,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T08:54:55.509Z",
+        "status": "ok",
+        "latencyMs": 1067,
+        "speedBps": 3134571.43,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-g-blfrp-cn",
+      "name": "g.blfrp.cn",
+      "host": "g.blfrp.cn",
+      "homepage": "https://g.blfrp.cn/",
+      "style": "url",
+      "base": "https://g.blfrp.cn/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 15,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:19:36.769Z",
+        "status": "ok",
+        "latencyMs": 1284,
+        "speedBps": 18285000,
+        "reliability": 0.89
+      }
+    },
+    {
+      "id": "hi-ghproxy-felicity-land",
+      "name": "ghproxy.felicity.land",
+      "host": "ghproxy.felicity.land",
+      "homepage": "https://ghproxy.felicity.land/",
+      "style": "url",
+      "base": "https://ghproxy.felicity.land/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 14,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:33.988Z",
+        "status": "ok",
+        "latencyMs": 758.5,
+        "speedBps": 3657000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-github-chenc-dev",
+      "name": "github.chenc.dev",
+      "host": "github.chenc.dev",
+      "homepage": "https://github.chenc.dev/",
+      "style": "url",
+      "base": "https://github.chenc.dev/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 13,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Tencent Cloud",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T02:26:13.788Z",
+        "status": "failed",
+        "latencyMs": 0,
+        "speedBps": 0,
+        "reliability": 0
+      }
+    },
+    {
+      "id": "hi-github-cnxiaobai-com",
+      "name": "github.cnxiaobai.com",
+      "host": "github.cnxiaobai.com",
+      "homepage": "https://github.cnxiaobai.com/",
+      "style": "host",
+      "base": "https://github.cnxiaobai.com/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 12,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:19:41.714Z",
+        "status": "ok",
+        "latencyMs": 678,
+        "speedBps": 18285000,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gitproxy-127731-xyz",
+      "name": "gitproxy.127731.xyz",
+      "host": "gitproxy.127731.xyz",
+      "homepage": "https://gitproxy.127731.xyz/",
+      "style": "url",
+      "base": "https://gitproxy.127731.xyz/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 11,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "Cloudflare",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:02.871Z",
+        "status": "ok",
+        "latencyMs": 229,
+        "speedBps": 3047500,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-ghproxy-monkeyray-net",
+      "name": "ghproxy.monkeyray.net",
+      "host": "ghproxy.monkeyray.net",
+      "homepage": "https://ghproxy.monkeyray.net/",
+      "style": "url",
+      "base": "https://ghproxy.monkeyray.net/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw",
+        "web"
+      ],
+      "priority": 10,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:26.727Z",
+        "status": "ok",
+        "latencyMs": 817,
+        "speedBps": 110637.5,
+        "reliability": 1
+      }
+    },
+    {
+      "id": "hi-gh-nxnow-top",
+      "name": "gh.nxnow.top",
+      "host": "gh.nxnow.top",
+      "homepage": "https://gh.nxnow.top/",
+      "style": "host",
+      "base": "https://gh.nxnow.top/",
+      "template": "",
+      "kinds": [
+        "release",
+        "archive",
+        "raw"
+      ],
+      "priority": 9,
+      "sources": [
+        "hiwiki"
+      ],
+      "tags": [
+        "hiwiki"
+      ],
+      "network": "",
+      "region": "",
+      "offlineSince": 0,
+      "meta": {
+        "deployment": "",
+        "note": ""
+      },
+      "baseline": {
+        "source": "globalping",
+        "checkedAt": "2026-12-24T06:20:50.240Z",
+        "status": "ok",
+        "latencyMs": 668,
+        "speedBps": 48250.76,
+        "reliability": 1
+      }
+    }
+  ]
+}

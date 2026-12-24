@@ -1,0 +1,22 @@
+{
+  "name": "mirrorgate-monitor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MirrorGate mirror health monitor: D1 realtime + optional MySQL archive.",
+  "scripts": {
+    "sync": "node scripts/sync-mirrors.mjs",
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "db:init": "wrangler d1 execute mirrorgate-monitor --local --file migrations/0001_init.sql",
+    "test": "node --test \"test/*.test.mjs\"",
+    "archive": "node tools/sync-to-mysql.mjs",
+    "baseline": "node scripts/pull-baseline.mjs"
+  },
+  "dependencies": {
+    "mysql2": "^3.11.0"
+  },
+  "devDependencies": {
+    "wrangler": "^3.90.0"
+  }
+}

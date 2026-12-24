@@ -1,0 +1,36 @@
+name = "mirrorgate-monitor"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+# Monitor probe cadence: every 5 minutes (latency only) and hourly speed pass
+# is handled inside the Worker by a separate cron below.
+[triggers]
+crons = ["*/5 * * * *", "15 * * * *"]
+
+# Custom domain for the monitor dashboard / API (user-chosen subdomain).
+[[routes]]
+pattern = "ms.clc.ccwu.cc"
+custom_domain = true
+
+# D1 database. Run `npx wrangler d1 create mirrorgate-monitor` once, then paste
+# the returned database_id here before deploying. Local `wrangler dev --local`
+# uses a local SQLite file regardless of this value.
+[[d1_databases]]
+binding = "DB"
+database_name = "mirrorgate-monitor"
+database_id = "873a4b5c-2cd4-4d8f-8423-5f0d2fb91bb5"
+
+[vars]
+# Hours of history the API exposes / the charts render.
+HISTORY_HOURS = "72"
+# Speed pass runs on the "15 * * * *" cron (top of the hour + 15m).
+SPEED_CRON_HOUR = "15"
+# NOTE: EXPORT_TOKEN is NOT here. It lives as a Worker secret (set via
+# `npx wrangler secret put EXPORT_TOKEN`) so it never enters the repo.
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+

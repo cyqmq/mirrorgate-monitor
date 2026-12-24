@@ -1,0 +1,36 @@
+# D1 -> MySQL archive, scheduled on GitHub's cloud runners (not your machine).
+# Secrets to add in the repo (Settings -> Secrets and variables -> Actions):
+#   MONITOR_API  e.g. https://ms.clc.ccwu.cc
+#   EXPORT_TOKEN Worker secret (must match the deployed Worker)
+#   MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PASSWORD / MYSQL_DATABASE
+#   MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL  optional, default "1"
+name: archive
+
+on:
+  schedule:
+    # :25 past the hour, after the Worker's :00 latency + :15 speed passes.
+    - cron: "25 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: Sync to MySQL (Guangzhou 8.4)
+        env:
+          MONITOR_API: ${{ secrets.MONITOR_API }}
+          EXPORT_TOKEN: ${{ secrets.EXPORT_TOKEN }}
+          MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+          MYSQL_PORT: ${{ secrets.MYSQL_PORT }}
+          MYSQL_USER: ${{ secrets.MYSQL_USER }}
+          MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+          MYSQL_DATABASE: ${{ secrets.MYSQL_DATABASE }}
+          MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: ${{ secrets.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL || '1' }}
+        run: npm run archive

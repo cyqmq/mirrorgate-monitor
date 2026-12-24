@@ -1,0 +1,332 @@
+/*
+ * MirrorGate Monitor station Worker.
+ *
+ * Routes:
+ *   GET /                  -> static dashboard (public/)
+ *   GET /api/summary       -> latest probe per mirror + status counts
+ *   GET /api/history       -> hourly aggregates (?mirror=&hours=)
+ *   GET /api/baseline      -> latest results shaped like a mirror baseline
+ *   GET /api/export        -> un-exported hourly rows (?afterHour=)
+ *   GET /api/health        -> worker / db health
+ *   scheduled (cron)       -> probe mirrors, write D1, aggregate, prune
+ */
+import mirrorData from "./mirrors.json";
+import { probeOne } from "./probe.js";
+
+const MIRRORS = mirrorData.mirrors || [];
+const PROBE_URLS = mirrorData.probeUrls || {};
+const PROBE_CANDIDATES = [
+  { url: PROBE_URLS.latency },
+  { url: PROBE_URLS.speed },
+];
+import {
+  initSchema,
+  insertProbe,
+  latestPerMirror,
+  hourlySummary,
+  getWatermark,
+  setWatermark,
+  pruneRaw,
+} from "./db.js";
+
+const CONCURRENCY = 4;
+const RAW_RETENTION_MS = 7 * 24 * 3600 * 1000; // keep 7 days of raw samples
+const HOUR_MS = 3600 * 1000;
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600",
+      ...extra,
+    },
+  });
+}
+
+function corsHeaders(req) {
+  const origin = req.headers.get("Origin") || "";
+  return {
+    "Access-Control-Allow-Origin": origin || "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
+  };
+}
+
+async function pool(items, worker) {
+  const out = new Array(items.length);
+  let i = 0;
+  async function run() {
+    for (;;) {
+      const idx = i++;
+      if (idx >= items.length) return;
+      out[idx] = await worker(items[idx], idx);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, run));
+  return out;
+}
+
+function truncateHour(ms) {
+  return Math.floor(ms / HOUR_MS) * HOUR_MS;
+}
+
+function percentile(sorted, p) {
+  if (!sorted.length) return null;
+  const idx = Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length));
+  return sorted[idx];
+}
+
+async function aggregateHour(db, hour, mirrorIds) {
+  for (const id of mirrorIds) {
+    const rows = await db
+      .prepare(
+        `SELECT ok, reachable, throttled, latency_ms, speed_bps
+         FROM probes WHERE mirror_id = ?1 AND at >= ?2 AND at < ?3`,
+      )
+      .bind(id, hour, hour + HOUR_MS)
+      .all();
+    const rs = rows.results || [];
+    if (!rs.length) continue;
+    const lats = rs.filter((r) => r.reachable && r.ok && r.latency_ms > 0).map((r) => r.latency_ms).sort((a, b) => a - b);
+    const speeds = rs.filter((r) => r.speed_bps > 0).map((r) => r.speed_bps);
+    const avgSpeed = speeds.length
+      ? Math.round(speeds.reduce((a, b) => a + b, 0) / speeds.length)
+      : null;
+    await db
+      .prepare(
+        `INSERT INTO probe_hourly
+           (mirror_id, hour, samples, ok_samples, reachable_samples, throttle_samples,
+            p50_latency_ms, p95_latency_ms, avg_speed_bps)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT(mirror_id, hour) DO UPDATE SET
+           samples = ?3, ok_samples = ?4, reachable_samples = ?5, throttle_samples = ?6,
+           p50_latency_ms = ?7, p95_latency_ms = ?8, avg_speed_bps = ?9`,
+      )
+      .bind(
+        id,
+        hour,
+        rs.length,
+        rs.filter((r) => r.ok).length,
+        rs.filter((r) => r.reachable).length,
+        rs.filter((r) => r.throttled).length,
+        percentile(lats, 50),
+        percentile(lats, 95),
+        avgSpeed,
+      )
+      .run();
+  }
+}
+
+async function runProbePass(env, withSpeed) {
+  await initSchema(env.DB);
+  const now = Date.now();
+  const hour = truncateHour(now);
+  const ids = MIRRORS.map((m) => m.id);
+
+  const results = await pool(MIRRORS, async (m) => {
+    const r = await probeOne(m, PROBE_CANDIDATES, { withSpeed });
+    return { ...r, at: now };
+  });
+
+  for (const r of results) {
+    if (r.id) await insertProbe(env.DB, r);
+  }
+  await aggregateHour(env.DB, hour, ids);
+  await pruneRaw(env.DB, now - RAW_RETENTION_MS);
+  return results;
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
+    if (path === "/api/summary") {
+      await initSchema(env.DB);
+      const hours = Math.max(1, Math.min(Number(url.searchParams.get("hours") || env.HISTORY_HOURS || 72), 720));
+      const since = Date.now() - hours * HOUR_MS;
+      const rows = await latestPerMirror(env.DB, since);
+      const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+      const list = MIRRORS.map((m) => {
+        const p = byId[m.id];
+        return {
+          id: m.id,
+          name: m.name || m.host || m.id,
+          host: m.host,
+          network: m.network || "",
+          region: m.region || "",
+          style: m.style,
+          sources: m.sources || [],
+          baseline: m.baseline ? { status: m.baseline.status || "unknown", latencyMs: m.baseline.latencyMs || 0, speedBps: m.baseline.speedBps || 0 } : null,
+          probe: p || null,
+        };
+      });
+      const counts = { ok: 0, degraded: 0, throttled: 0, failed: 0, unmeasured: 0, total: list.length };
+      for (const m of list) {
+        const p = m.probe;
+        if (!p) counts.unmeasured += 1;
+        else if (p.throttled) counts.throttled += 1;
+        else if (!p.reachable || !p.ok) counts.failed += 1;
+        else counts.ok += 1;
+      }
+      return json({ ok: true, generatedAt: Date.now(), hours, list, counts });
+    }
+
+    if (path === "/api/history") {
+      await initSchema(env.DB);
+      const mirror = url.searchParams.get("mirror") || "";
+      const hours = Math.max(1, Math.min(Number(url.searchParams.get("hours") || env.HISTORY_HOURS || 72), 720));
+      const since = Date.now() - hours * HOUR_MS;
+      const rows = await hourlySummary(env.DB, since);
+      const byMirror = {};
+      for (const r of rows) {
+        if (mirror && r.id !== mirror) continue;
+        (byMirror[r.id] = byMirror[r.id] || []).push({
+          hour: r.hour,
+          samples: r.samples,
+          ok: r.ok_samples,
+          reachable: r.reachable_samples,
+          throttled: r.throttle_samples,
+          p50: r.p50_latency_ms,
+          p95: r.p95_latency_ms,
+          speed: r.avg_speed_bps,
+        });
+      }
+      return json({ ok: true, mirror: mirror || null, hours, series: byMirror });
+    }
+
+    if (path === "/api/baseline") {
+      await initSchema(env.DB);
+      const rows = await latestPerMirror(env.DB, Date.now() - 24 * HOUR_MS);
+      const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+      const baseline = MIRRORS.map((m) => {
+        const p = byId[m.id];
+        const status = !p ? "unknown" : p.throttled ? "throttled" : !p.reachable || !p.ok ? "failed" : "ok";
+        return {
+          id: m.id,
+          name: m.name || m.host || m.id,
+          host: m.host,
+          style: m.style,
+          base: m.base,
+          template: m.template || "",
+          kinds: m.kinds || [],
+          priority: m.priority || 50,
+          sources: m.sources || [],
+          status,
+          latencyMs: p && p.latencyMs > 0 ? p.latencyMs : 0,
+          speedBps: p && p.speedBps > 0 ? p.speedBps : 0,
+          reliability: p && p.reachable && p.ok ? 1 : 0,
+          checkedAt: p ? p.at : 0,
+          source: "monitor",
+        };
+      });
+      return json({ ok: true, generatedAt: Date.now(), source: "monitor", baseline });
+    }
+
+    if (path === "/api/mirrors") {
+      await initSchema(env.DB);
+      const rows = await latestPerMirror(env.DB, Date.now() - 24 * HOUR_MS);
+      const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+      const mirrors = MIRRORS.map((m) => {
+        const p = byId[m.id];
+        const status = !p ? "unknown" : p.throttled ? "throttled" : !p.reachable || !p.ok ? "failed" : "ok";
+        let hostname = "";
+        try {
+          hostname = new URL(m.base || m.homepage || ("https://" + m.host)).hostname;
+        } catch (e) {
+          hostname = m.host || "";
+        }
+        return {
+          id: m.id,
+          name: m.name || m.host || m.id,
+          host: m.host,
+          hostname,
+          homepage: m.homepage || "",
+          style: m.style,
+          kinds: m.kinds || [],
+          priority: m.priority || 50,
+          network: m.network || "",
+          region: m.region || "",
+          deployment: (m.meta && m.meta.deployment) || "",
+          note: (m.meta && m.meta.note) || "",
+          status,
+          latencyMs: p && p.latencyMs > 0 ? p.latencyMs : 0,
+          speedBps: p && p.speedBps > 0 ? p.speedBps : 0,
+          server: (p && p.server) || "",
+          cfRay: (p && p.cf_ray) || "",
+          checkedAt: p ? p.at : 0,
+        };
+      });
+      return json({ ok: true, generatedAt: Date.now(), mirrors });
+    }
+
+    if (path === "/api/export") {
+      await initSchema(env.DB);
+      const after = Number(url.searchParams.get("afterHour") || (await getWatermark(env.DB)));
+      const rows = await env.DB
+        .prepare(
+          `SELECT mirror_id AS id, hour, samples, ok_samples, reachable_samples,
+                  throttle_samples, p50_latency_ms, p95_latency_ms, avg_speed_bps
+           FROM probe_hourly WHERE hour > ?1 ORDER BY hour ASC`,
+        )
+        .bind(after)
+        .all();
+      return json({ ok: true, afterHour: after, rows: rows.results || [] });
+    }
+
+    if (path === "/api/export/commit" && request.method === "POST") {
+      await initSchema(env.DB);
+      const token = request.headers.get("x-monitor-token") || "";
+      if (!env.EXPORT_TOKEN || token !== env.EXPORT_TOKEN) {
+        return json({ ok: false, error: "unauthorized" }, 403);
+      }
+      let body = {};
+      try { body = await request.json(); } catch (e) { /* ignore */ }
+      const hour = Number(body.hour);
+      if (!Number.isFinite(hour) || hour <= 0) return json({ ok: false, error: "hour required" }, 400);
+      await setWatermark(env.DB, hour);
+      return json({ ok: true, hour });
+    }
+
+    if (path === "/__probe") {
+      // Manual probe trigger (local dev has no cron scheduler). Query: ?speed=1
+      // Gated by EXPORT_TOKEN so the public subdomain cannot be abused to burn
+      // subrequests / egress. Callers send x-monitor-token.
+      const token = request.headers.get("x-monitor-token") || "";
+      if (!env.EXPORT_TOKEN || token !== env.EXPORT_TOKEN) {
+        return json({ ok: false, error: "unauthorized" }, 403);
+      }
+      const withSpeed = url.searchParams.get("speed") === "1";
+      const results = await runProbePass(env, withSpeed);
+      const okCount = results.filter((r) => r.ok).length;
+      const failed = results.filter((r) => r.reachable && !r.ok).length;
+      const unreachable = results.filter((r) => !r.reachable).length;
+      return json({ ok: true, probed: results.length, okCount, failed, unreachable, speed: withSpeed });
+    }
+
+    if (path === "/api/health") {
+      return json({ ok: true, mirrors: MIRRORS.length, now: Date.now() });
+    }
+
+    if (path === "/" || path === "/index.html" || path.startsWith("/assets/")) {
+      return env.ASSETS.fetch(request);
+    }
+
+    return new Response("Not Found", { status: 404 });
+  },
+
+  async scheduled(event, env, ctx) {
+    // The second cron ("15 * * * *") runs the hourly speed pass; every other
+    // run is latency-only. ctx.waitUntil keeps the probe alive past the return.
+    const hour = new Date().getUTCHours();
+    const minute = new Date().getUTCMinutes();
+    const withSpeed = minute >= 15 && minute < 20;
+    ctx.waitUntil(runProbePass(env, withSpeed));
+  },
+};

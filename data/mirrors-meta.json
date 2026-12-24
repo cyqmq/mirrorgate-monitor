@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "note": "Curated mirror metadata for the MySQL archive. Fill `deployment` (physical/region location, e.g. 香港/东京/广州/北美) and optional notes per mirror id. Missing entries default to empty strings. `network` (cloud provider) comes from the MirrorGate catalog.",
+  "mirrors": {
+    "gh-proxy-org": { "deployment": "", "note": "Cloudflare 前，实际源站待确认" },
+    "gh-proxy": { "deployment": "", "note": "" },
+    "ghproxy-net": { "deployment": "", "note": "" },
+    "ghfast": { "deployment": "", "note": "国内加速，源站/机房待确认" }
+  }
+}
