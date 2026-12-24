@@ -3,11 +3,12 @@
 **附属仓库**：本仓库是 [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate) 主仓库的**监测站附属仓库**
 （独立 Worker + 独立 D1 + 独立子域 `ms.clc.ccwu.cc`），实时读 Cloudflare D1，MySQL 低频归档。
 
-体系分治为「**主仓库（路由控制台） / 本监测站 / 自动路由模块**」三个仓库：
+体系分治为「**引擎 / 主仓库（路由控制台）/ 本监测站 / 自动路由模块**」四个仓库：
 
 | 仓库 | 角色 | 子域 |
 | --- | --- | --- |
-| [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate)（主） | 路由控制台 + `go.` 短链 Worker + `cmd/sitegen` | `mirror.<域名>`、`go.<域名>` |
+| [`cyqmq/mirrorgate-go`](https://github.com/cyqmq/mirrorgate-go)（引擎） | Go 引擎：`core/`（路由/评分/探测）+ CLI + `cmd/sitegen` + 网关 + C ABI + 移动绑定 + 权威 `core.js` | —（库/CLI，无子域） |
+| [`cyqmq/mirrorgate`](https://github.com/cyqmq/mirrorgate)（主） | 路由控制台 + `go.` 短链 Worker + 数据管线（sitegen 来自引擎仓库） | `mirror.<域名>`、`go.<域名>` |
 | **本仓库** `cyqmq/mirrorgate-monitor`（监测站） | Cron 探测 + D1 实时 + MySQL 归档 + 仪表盘 | `ms.<域名>` |
 | [`cyqmq/mirrorgate-router`](https://github.com/cyqmq/mirrorgate-router) | 自动路由模块：动态路由 Worker（读实时监测基线选镜像） | `router.<域名>` |
 
