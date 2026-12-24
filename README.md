@@ -78,9 +78,12 @@ curl -H "x-monitor-token: <EXPORT_TOKEN>" "https://ms.clc.ccwu.cc/__probe?speed=
 归档在 **GitHub Actions 的云 runner** 上跑，不依赖你的本机（本机只保留 `.env` 供手动兜底）。
 `npm run archive` = `node tools/sync-to-mysql.mjs`，同步两块到广州 MySQL 8.4：
 
-1. **镜像元数据** → `mirrorgate_monitor_mirrors`：域名(`host/hostname`)、使用方式(`style`/`kinds`)、
-   部署位置(`deployment`，在 `data/mirrors-meta.json` 里填)、云厂商(`network`，Cloudflare/Google/Tencent)、
-   最近响应头(`server`/`cf_ray`，确认是否 Cloudflare)、**解析 IP**(`ips`，同步时 DNS)、最近性能(`status/latency/speed`)。
+1. **镜像元数据** → `mirrorgate_monitor_mirrors`：
+   - 域名(`host/hostname`)、使用方式(`style`/`kinds`)、部署位置(`deployment`，在 `data/mirrors-meta.json` 填，Cloudflare 镜像留空)。
+   - **云**：`cloud`(部署平台，取目录 `network`，空则由实测推断 `cloudflare`) + `cloudflare_fronted`(实测是否经 Cloudflare 前置，全部 39 个均为 1)。
+   - **探针侧地理/网络**：`probe_colo`(运行探测的 Cloudflare 边缘 colo，取自 `cf-ray`)。
+   - **目标镜像 IP**：**不存完整 IP**；`asn`/`asn_org`/`asn_cc` 仅对**非 Cloudflare 前置**(源站直连可见)的镜像解析——当前全部 CF 前置，故为 null，代码就绪。
+   - 最近性能(`status/latency/speed`)、最近响应头(`server`/`cf_ray`)。
 2. **历史性能** → `mirrorgate_monitor_hourly`：每小时聚合（p50/p95/速度/可用数），持续累积。
 
 ```bash

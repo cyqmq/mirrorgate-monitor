@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T15:15:28.009Z",
+  "generatedAt": "2026-12-24T15:49:39.149Z",
   "source": "C:\\Users\\Administrator\\mirrorgate\\site\\data\\mirrors.json",
   "catalogVersion": 2,
   "mirrorCount": 39,
@@ -38,7 +38,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": "Cloudflare 前，实际源站待确认"
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -80,7 +80,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -123,7 +123,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -164,7 +164,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": "国内加速，源站/机房待确认"
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -205,7 +205,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -240,7 +240,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "mirrorgate-probe",
@@ -280,7 +280,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -317,7 +317,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -354,7 +354,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -391,7 +391,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -427,7 +427,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -464,7 +464,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -501,7 +501,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -538,7 +538,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -574,7 +574,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -610,7 +610,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -647,7 +647,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -684,7 +684,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -721,7 +721,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -757,7 +757,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -794,7 +794,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -831,7 +831,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -867,7 +867,7 @@
       "region": "",
       "offlineSince": 0,
       "meta": {
-        "deployment": "",
+        "deployment": "境外（Google Cloud）",
         "note": ""
       },
       "baseline": {
@@ -905,7 +905,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -942,7 +942,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -979,7 +979,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1016,7 +1016,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1053,7 +1053,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1090,7 +1090,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1127,7 +1127,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1164,7 +1164,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1201,7 +1201,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1237,8 +1237,8 @@
       "region": "",
       "offlineSince": 0,
       "meta": {
-        "deployment": "",
-        "note": ""
+        "deployment": "中国",
+        "note": "域名 .cn"
       },
       "baseline": {
         "source": "globalping",
@@ -1275,7 +1275,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1311,7 +1311,7 @@
       "region": "",
       "offlineSince": 0,
       "meta": {
-        "deployment": "",
+        "deployment": "中国（腾讯云）",
         "note": ""
       },
       "baseline": {
@@ -1348,7 +1348,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -1385,7 +1385,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
       },
       "baseline": {
         "source": "globalping",
@@ -1422,7 +1422,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",
@@ -1458,7 +1458,7 @@
       "offlineSince": 0,
       "meta": {
         "deployment": "",
-        "note": ""
+        "note": "部署点待确认（网络：未知）"
       },
       "baseline": {
         "source": "globalping",

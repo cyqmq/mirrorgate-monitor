@@ -1,10 +1,162 @@
 {
   "version": 1,
-  "note": "Curated mirror metadata for the MySQL archive. Fill `deployment` (physical/region location, e.g. 香港/东京/广州/北美) and optional notes per mirror id. Missing entries default to empty strings. `network` (cloud provider) comes from the MirrorGate catalog.",
+  "note": "Curated mirror metadata for the MySQL archive. deployment = physical/region location (inferred first pass, refine as needed). network (cloud) comes from the MirrorGate catalog; probe-side geo/network is archived separately from cf-ray.",
   "mirrors": {
-    "gh-proxy-org": { "deployment": "", "note": "Cloudflare 前，实际源站待确认" },
-    "gh-proxy": { "deployment": "", "note": "" },
-    "ghproxy-net": { "deployment": "", "note": "" },
-    "ghfast": { "deployment": "", "note": "国内加速，源站/机房待确认" }
+    "gh-proxy-org": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "gh-proxy": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "ghproxy-net": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "ghfast": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "moeyy": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "raw-gitmirror": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "hub-gitmirror": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "hi-git-yylx-win": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-monlor-com": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-fastgit-cc": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-getgit-love8yun-eu-org": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "hi-777-z321-cc-cd": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-cdn-akaere-online": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-acmsz-top": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-down-mxw-xx-kg": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-tvv-tw": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-ddlc-top": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-g-z321-cc-cd": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-idayer-com": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-api-gitproxy-dev": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-07150721-xyz": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-cdn-gh-proxy-com": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-noki-icu": {
+      "deployment": "境外（Google Cloud）",
+      "note": ""
+    },
+    "hi-xsadwsd-kdns-fr": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-ghfile-geekertao-top": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-sixyin-com": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-github-tbap-top": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gh-dpik-top": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-free-cn-eu-org": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-gg-z321-cc-cd": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-github-ednovas-xyz": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-git-669966-xyz": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-g-blfrp-cn": {
+      "deployment": "中国",
+      "note": "域名 .cn"
+    },
+    "hi-ghproxy-felicity-land": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-github-chenc-dev": {
+      "deployment": "中国（腾讯云）",
+      "note": ""
+    },
+    "hi-github-cnxiaobai-com": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "hi-gitproxy-127731-xyz": {
+      "deployment": "",
+      "note": "Cloudflare 全球边缘（anycast），无固定部署点/源站 IP"
+    },
+    "hi-ghproxy-monkeyray-net": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    },
+    "hi-gh-nxnow-top": {
+      "deployment": "",
+      "note": "部署点待确认（网络：未知）"
+    }
   }
 }
