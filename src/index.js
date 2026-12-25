@@ -190,10 +190,10 @@ async function aggregateHour(db, hour, mirrorIds) {
 //   - archive: a rotating slice each pass, carrying the previous archive result
 //     forward for the rest (every mirror refreshes within ~30 minutes)
 //   - DoH DNS/blocked diagnosis: previous failures first, then a rotating slice
-// Worst case: 35 raw + 6 archive/speed + 8 DoH = 49 subrequests.
-const ARCHIVE_SLICE = 6;
-const SPEED_SLICE = 6;
-const DIAGNOSE_SLICE = 8;
+// Worst case: 35 raw + 10 archive/speed + 4 DoH = 49 subrequests.
+const ARCHIVE_SLICE = 10;
+const SPEED_SLICE = 10;
+const DIAGNOSE_SLICE = 4;
 const FIVE_MIN_MS = 5 * 60 * 1000;
 
 function rotatingIds(items, count, bucket) {
@@ -203,6 +203,18 @@ function rotatingIds(items, count, bucket) {
   const start = ((bucket % items.length) + items.length) % items.length;
   for (let i = 0; i < n; i++) out.add(items[(start + i) % items.length].id);
   return out;
+}
+
+// DoH diagnosis is budgeted (only a few failures per pass), so a failed kind
+// that is not re-diagnosed this pass must retain a previously proven
+// DNS/blocked verdict instead of flickering back to the generic connect error.
+function preserveDiagnosis(cur, prev) {
+  if (!cur || !prev || cur.ok) return cur;
+  const ek = prev.errorKind;
+  if ((ek === "dns" || ek === "blocked") && (!cur.errorKind || cur.errorKind === "connect")) {
+    return { ...cur, errorKind: ek, error: prev.error || cur.error };
+  }
+  return cur;
 }
 
 async function runProbePass(env, withSpeed) {
@@ -241,14 +253,19 @@ async function runProbePass(env, withSpeed) {
       withSpeed: withSpeed && speedIds.has(m.id),
       allowDns: diagnoseIds.has(m.id),
     });
+    const perKind = { ...(r.kindResults || {}) };
     // Carry the previous archive verdict forward when archive was not measured
     // in this pass (the full mirror still gets a fresh raw sample).
-    if (!archiveIds.has(m.id) && prevKinds && prevKinds.archive && r.kindResults && r.kindResults.raw) {
-      const merged = { raw: r.kindResults.raw, archive: prevKinds.archive };
-      // Preserve the other per-kind results from this pass too (none today).
-      for (const k of Object.keys(r.kindResults)) if (!merged[k]) merged[k] = r.kindResults[k];
-      r = { ...r, ...aggregateKindResults(merged) };
+    if (!archiveIds.has(m.id) && prevKinds && prevKinds.archive) {
+      perKind.archive = prevKinds.archive;
     }
+    // Keep a proven DNS/blocked classification on kinds that failed again but
+    // were outside this pass's DoH diagnosis slice.
+    for (const k of Object.keys(perKind)) {
+      const prevK = prevKinds && prevKinds[k];
+      if (prevK && perKind[k] !== prevK) perKind[k] = preserveDiagnosis(perKind[k], prevK);
+    }
+    r = { ...r, ...aggregateKindResults(perKind) };
     return { ...r, at: now };
   });
 
