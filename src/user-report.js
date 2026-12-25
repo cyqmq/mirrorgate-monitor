@@ -10,7 +10,9 @@
 // fire-and-forget endpoint. The key is the raw connection IP (used only for the
 // rate limit, never persisted or exposed).
 const uploadRate = new Map();
-const UPLOAD_RATE_MAX = 60; // reports per IP per hour (a run is ~40 max)
+const UPLOAD_RATE_MAX = 45; // reports per IP per hour (a one-click run is ~39)
+const UPLOAD_RATE_BURST = 90; // per minute: generous enough for one real batch
+// (~39 reports over a few seconds) while capping a continuous spammer.
 
 export function uploadRateOk(ip) {
   if (!ip) return false;
@@ -18,14 +20,20 @@ export function uploadRateOk(ip) {
   const rec = uploadRate.get(ip);
   if (rec) {
     if (now - rec.winStart > 3600 * 1000) {
-      uploadRate.set(ip, { winStart: now, n: 1 });
+      uploadRate.set(ip, { winStart: now, n: 1, minStart: now, perMin: 1 });
       return true;
     }
     if (rec.n >= UPLOAD_RATE_MAX) return false;
+    if (now - (rec.minStart || 0) > 60 * 1000) {
+      rec.minStart = now;
+      rec.perMin = 0;
+    }
+    rec.perMin = (rec.perMin || 0) + 1;
+    if (rec.perMin > UPLOAD_RATE_BURST) return false;
     rec.n += 1;
     return true;
   }
-  uploadRate.set(ip, { winStart: now, n: 1 });
+  uploadRate.set(ip, { winStart: now, n: 1, minStart: now, perMin: 1 });
   // Opportunistic cleanup so the map does not grow unbounded.
   if (uploadRate.size > 5000) {
     for (const [k, v] of uploadRate) if (now - v.winStart > 2 * 3600 * 1000) uploadRate.delete(k);
@@ -43,8 +51,11 @@ export function sanitizeReport(r, now, region = "") {
   const ok = !!r.ok;
   const reachable = !!r.reachable;
   const throttled = !!r.throttled;
-  const latencyMs = Number.isFinite(r.latencyMs) && r.latencyMs >= 0 && r.latencyMs <= 600000 ? Math.round(r.latencyMs) : null;
-  const speedBps = Number.isFinite(r.speedBps) && r.speedBps >= 0 ? Math.round(r.speedBps) : 0;
+  // Physical outliers are dropped instead of polluting the crowd baseline: a
+  // sub-millisecond latency or a multi-Gbps "speed" is not a real browser
+  // measurement (and is exactly what a spammer would forge to skew a mirror).
+  const latencyMs = Number.isFinite(r.latencyMs) && r.latencyMs >= 1 && r.latencyMs <= 300000 ? Math.round(r.latencyMs) : null;
+  const speedBps = Number.isFinite(r.speedBps) && r.speedBps > 0 && r.speedBps <= 5e9 ? Math.round(r.speedBps) : 0;
   const status = Number.isInteger(r.status) ? r.status : 0;
   const connFailed = !!r.connFailed;
   const ctSuspect = !!r.ctSuspect;
@@ -80,7 +91,16 @@ export function aggregateUserStats(rows) {
   }
   function pct(arr, p) {
     if (!arr.length) return 0;
-    const s = arr.slice().sort((a, b) => a - b);
+    let s = arr.slice().sort((a, b) => a - b);
+    // Winsorize to [P1, P99]: the median already resists a minority of
+    // extremes, but p95 does not — a single forged 300s latency or 5Gbps
+    // "speed" would otherwise pull it away. A spammer needs >1% of samples to
+    // move the trim, and the per-IP hourly cap bounds that.
+    if (s.length >= 5) {
+      const lo = s[Math.max(0, Math.floor((s.length - 1) * 0.01))];
+      const hi = s[Math.min(s.length - 1, Math.ceil((s.length - 1) * 0.99))];
+      s = s.map((v) => Math.min(hi, Math.max(lo, v))).sort((a, b) => a - b);
+    }
     const idx = Math.min(s.length - 1, Math.max(0, Math.round((p / 100) * (s.length - 1))));
     return s[idx];
   }

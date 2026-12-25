@@ -39,6 +39,37 @@ test("sanitizeReport rejects bad ids, out-of-window timestamps and oversizes err
   assert.equal(r.error.length, 300);
 });
 
+test("sanitizeReport drops physical outliers that a spammer would forge", () => {
+  // Sub-1ms latency, >5-minute latency and >5Gbps speed are not real browser
+  // measurements and must not pollute the crowd baseline.
+  const r0 = sanitizeReport({ mirrorId: "ok-id", at: NOW, latencyMs: 0, speedBps: 1e12 }, NOW);
+  assert.equal(r0.latencyMs, null);
+  assert.equal(r0.speedBps, 0);
+  const r1 = sanitizeReport({ mirrorId: "ok-id", at: NOW, latencyMs: 600000, speedBps: 3e10 }, NOW);
+  assert.equal(r1.latencyMs, null);
+  assert.equal(r1.speedBps, 0);
+  // A real fast LAN measurement still passes.
+  const r2 = sanitizeReport({ mirrorId: "ok-id", at: NOW, latencyMs: 42, speedBps: 1.5e8 }, NOW);
+  assert.equal(r2.latencyMs, 42);
+  assert.equal(r2.speedBps, 150000000);
+});
+
+test("uploadRateOk caps an IP per hour and allows a real batch", async () => {
+  const { uploadRateOk } = await import("../src/user-report.js");
+  // A genuine one-click run (~39 reports over a few seconds) must pass.
+  for (let i = 0; i < 39; i++) assert.equal(uploadRateOk("203.0.113.9"), true, "batch " + i);
+  // The next reports within the same hour are capped at 45/hour.
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 40
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 41
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 42
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 43
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 44
+  assert.equal(uploadRateOk("203.0.113.9"), true); // 45
+  assert.equal(uploadRateOk("203.0.113.9"), false, "46th report must be refused");
+  // A different IP is not blocked.
+  assert.equal(uploadRateOk("198.51.100.4"), true);
+});
+
 test("aggregateUserStats computes samples, p50/p95, median speed and ctSuspect", () => {
   const rows = [];
   for (let i = 1; i <= 10; i++) {
