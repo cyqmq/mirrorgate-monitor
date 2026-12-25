@@ -5,6 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MirrorGate 监测站</title>
   <meta name="description" content="各镜像站近期状态与速度趋势，由 Cloudflare Worker 每 5 分钟实测，D1 实时存储。">
+  <link rel="canonical" href="https://ms.clc.ccwu.cc/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="MirrorGate 监测站">
+  <meta property="og:description" content="各镜像站近期状态与速度趋势，由 Cloudflare Worker 每 5 分钟实测，D1 实时存储。">
+  <meta property="og:url" content="https://ms.clc.ccwu.cc/">
+  <meta property="og:site_name" content="MirrorGate 监测站">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="MirrorGate 监测站">
+  <meta name="twitter:description" content="各镜像站近期状态与速度趋势，由 Cloudflare Worker 每 5 分钟实测，D1 实时存储。">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "MirrorGate 监测站",
+    "url": "https://ms.clc.ccwu.cc/",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "inLanguage": "zh-CN",
+    "description": "各 GitHub 镜像站近期状态与速度趋势，由 Cloudflare Worker 每 5 分钟实测，D1 实时存储，MySQL 低频归档。",
+    "featureList": ["每 5 分钟实测全部镜像延迟", "每小时速度采样", "站点基线来自 Globalping 多区域实测"]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type": "Question", "name": "监测站多久更新一次？", "acceptedAnswer": {"@type": "Answer", "text": "Cloudflare Worker 每 5 分钟实测全部镜像的延迟；每小时 15 分再做一次速度采样，结果写入 D1。"}},
+      {"@type": "Question", "name": "数据存储在哪里？", "acceptedAnswer": {"@type": "Answer", "text": "D1 实时存储（原始样本保留 7 天，每小时聚合），MySQL 低频归档用于长期趋势。"}},
+      {"@type": "Question", "name": "状态如何判定？", "acceptedAnswer": {"@type": "Answer", "text": "按最近一次探测判定：可用（2xx/3xx）、限流（HTTP 429/403）、不可用（网络错误或非 2xx/3xx）。"}},
+      {"@type": "Question", "name": "与 go. 加速链接有什么关系？", "acceptedAnswer": {"@type": "Answer", "text": "监测结果用于 go. 路由自动选用最佳镜像；站点基线来自 Globalping 多区域实测，与本机实测相互校验。"}},
+      {"@type": "Question", "name": "为什么显示“本机实测，非站点基线”？", "acceptedAnswer": {"@type": "Answer", "text": "当前状态卡片是您本机浏览器对每条镜像的实测结果，基线列是站点 Globalping 基线，两者结合判断镜像当前是否真的可用。"}}
+    ]
+  }
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <style>
     :root { --line:#e3e8e0; --ink:#111a16; --muted:#5c6b63; --ok:#2e7d4f; --warn:#c07d1a; --bad:#b3362a; --accent:#1f6f5c; }
