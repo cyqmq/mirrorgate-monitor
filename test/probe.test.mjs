@@ -173,6 +173,26 @@ test("aggregateKindResults: both kinds ok is the only full ok", () => {
   assert.equal(r.latencyMs, 20);
 });
 
+test("probeOne: latency timeout is labelled timeout without spending DoH", async () => {
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    const e = new Error("aborted");
+    e.name = "AbortError";
+    throw e;
+  };
+  try {
+    const r = await probeOne({ ...mirror, host: "slow.example" }, cands, { withSpeed: false });
+    assert.equal(r.ok, false);
+    assert.equal(r.errorKind, "timeout");
+    assert.match(r.error, /超时/);
+    assert.equal(calls, 1, "timeout must not issue a DoH request");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 test("DNS/blocked classification helpers", () => {
   assert.equal(isFacebookIp("31.13.64.35"), true);
   assert.equal(isFacebookIp("157.240.1.35"), true);

@@ -198,19 +198,24 @@ export async function probeOne(mirror, candidates, opts = {}) {
   } catch (e) {
     clearTimeout(latTimer);
     const aborted = e && e.name === "AbortError";
+    // A latency timeout is neither a clean connection nor proven DNS/blocked
+    // poisoning; don't spend a DoH subrequest on it, just mark the timeout.
+    if (aborted) {
+      return kindFailureRow(mirror, { kind, error: "测速请求超时", errorKind: "timeout" });
+    }
     // Classify the failure before giving up: DNS NXDOMAIN / Facebook sinkhole
     // answers and TLS/connection resets are "DNS 污染/被阻断", not a generic
     // failed mirror.
     const diag = opts.allowDns === false ? null : await diagnoseDns(mirror, chosen.url, opts.fetchImpl || fetch);
     let errorKind = "";
-    let error = aborted ? "测速请求超时" : "无法连接镜像";
+    let error = "无法连接镜像";
     if (diag && diag.errorKind) {
       errorKind = diag.errorKind;
       error = diag.error;
-    } else if (!aborted && diag && diag.verdict === "clean") {
+    } else if (diag && diag.verdict === "clean") {
       errorKind = "blocked";
       error = blockedLabel("blocked", "TLS 连接被重置/无法连接");
-    } else if (!aborted) {
+    } else {
       errorKind = "connect";
     }
     return kindFailureRow(mirror, { kind, error, errorKind });
