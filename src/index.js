@@ -13,7 +13,7 @@
 import mirrorData from "./mirrors.json";
 import { probeOne } from "./probe.js";
 
-const MIRRORS = mirrorData.mirrors || [];
+const MIRRORS = (mirrorData.mirrors || []).filter((m) => !m.offlineSince);
 const PROBE_URLS = mirrorData.probeUrls || {};
 const PROBE_CANDIDATES = [
   { url: PROBE_URLS.latency },
