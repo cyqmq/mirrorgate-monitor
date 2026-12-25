@@ -11,7 +11,7 @@
  *   scheduled (cron)       -> probe mirrors, write D1, aggregate, prune
  */
 import mirrorData from "./mirrors.json";
-import { probeKinds, aggregateKindResults, ARCHIVE_PROBE_URL } from "./probe.js";
+import { probeKinds, aggregateKindResults, ARCHIVE_PROBE_URL, WEB_PROBE_URL, SOFT_KINDS } from "./probe.js";
 
 const MIRRORS = (mirrorData.mirrors || []).filter((m) => !m.offlineSince);
 const PROBE_URLS = mirrorData.probeUrls || {};
@@ -24,6 +24,7 @@ const PROBE_CANDIDATES = [
 const PROBE_KINDS = [
   { kind: "raw", candidates: PROBE_CANDIDATES },
   { kind: "archive", candidates: [{ url: PROBE_URLS.archive || ARCHIVE_PROBE_URL }] },
+  { kind: "web", candidates: [{ url: PROBE_URLS.web || WEB_PROBE_URL }], soft: true },
 ];
 
 // Parse the per-kind results persisted as JSON on a probe row. Legacy rows
@@ -55,24 +56,36 @@ function probeView(p) {
       status,
       partial: false,
       kindResults: null,
+      cors: p.cors || "unknown",
       error: p.error || "",
       errorKind: p.errorKind || "",
       latencyMs: p.latencyMs || 0,
       speedBps: p.speedBps || 0,
     };
   }
-  const okRows = rows.filter((r) => r.ok);
-  const allOk = okRows.length === rows.length;
+  // Soft kinds (web pages) never drag the mirror's overall download status.
+  const effective = rows.filter((r) => !SOFT_KINDS.has(r.kind));
+  const pool = effective.length ? effective : rows;
+  const okRows = pool.filter((r) => r.ok);
+  const allOk = okRows.length === pool.length;
   const partial = okRows.length > 0 && !allOk;
-  const allThrottled = rows.every((r) => r.throttled);
+  const allThrottled = pool.every((r) => r.throttled);
   const status = allOk ? "ok" : partial ? "degraded" : (allThrottled ? "throttled" : "failed");
   // For a partial result the usable kind's latency/speed is the meaningful
   // metric (the failing raw kind may have no latency at all).
   const metricRow = partial ? okRows[0] : null;
+  let cors = p.cors || "unknown";
+  for (const r of rows) {
+    const c = r.cors || "unknown";
+    if (c === "yes") { cors = "yes"; break; }
+    if (c === "origin" && cors !== "yes") cors = "origin";
+    else if (c === "no" && cors === "unknown") cors = "no";
+  }
   return {
     status,
     partial,
     kindResults: kr,
+    cors,
     error: p.error || "",
     errorKind: p.errorKind || "",
     latencyMs: metricRow ? (metricRow.latencyMs || 0) : (p.latencyMs || 0),
@@ -191,8 +204,9 @@ async function aggregateHour(db, hour, mirrorIds) {
 //     forward for the rest (every mirror refreshes within ~30 minutes)
 //   - DoH DNS/blocked diagnosis: previous failures first, then a rotating slice
 // Worst case: 35 raw + 10 archive/speed + 4 DoH = 49 subrequests.
-const ARCHIVE_SLICE = 10;
+const ARCHIVE_SLICE = 8;
 const SPEED_SLICE = 10;
+const WEB_SLICE = 4;
 const DIAGNOSE_SLICE = 4;
 const FIVE_MIN_MS = 5 * 60 * 1000;
 
@@ -233,6 +247,7 @@ async function runProbePass(env, withSpeed) {
 
   const archiveIds = withSpeed ? new Set() : rotatingIds(MIRRORS, ARCHIVE_SLICE, bucket);
   const speedIds = withSpeed ? rotatingIds(MIRRORS, SPEED_SLICE, bucket) : new Set();
+  const webIds = withSpeed ? new Set() : rotatingIds(MIRRORS, WEB_SLICE, bucket);
   const diagnoseIds = new Set(rotatingIds(MIRRORS, DIAGNOSE_SLICE, bucket));
   let extra = 0;
   for (const r of prevRows) {
@@ -251,6 +266,7 @@ async function runProbePass(env, withSpeed) {
     const prevKinds = parseKindResults(prev);
     const kindCandidates = [{ kind: "raw", candidates: PROBE_CANDIDATES }];
     if (archiveIds.has(m.id)) kindCandidates.push(PROBE_KINDS[1]);
+    if (webIds.has(m.id)) kindCandidates.push(PROBE_KINDS[2]);
     let r = await probeKinds(m, kindCandidates, {
       withSpeed: withSpeed && speedIds.has(m.id),
       allowDns: diagnoseIds.has(m.id),
@@ -261,13 +277,19 @@ async function runProbePass(env, withSpeed) {
     if (!archiveIds.has(m.id) && prevKinds && prevKinds.archive) {
       perKind.archive = prevKinds.archive;
     }
+    // Carry the previous web verdict forward when web was not probed this pass
+    // (web rotates on its own slice; it is a soft kind, so its absence never
+    // makes a download mirror look degraded).
+    if (!webIds.has(m.id) && prevKinds && prevKinds.web) {
+      perKind.web = prevKinds.web;
+    }
     // Keep a proven DNS/blocked classification on kinds that failed again but
     // were outside this pass's DoH diagnosis slice.
     for (const k of Object.keys(perKind)) {
       const prevK = prevKinds && prevKinds[k];
       if (prevK && perKind[k] !== prevK) perKind[k] = preserveDiagnosis(perKind[k], prevK);
     }
-    r = { ...r, ...aggregateKindResults(perKind) };
+    r = { ...r, ...aggregateKindResults(perKind, { softKinds: SOFT_KINDS }) };
     return { ...r, at: now };
   });
 
@@ -375,6 +397,7 @@ export default {
           verification: "single",
           error: v.error,
           errorKind: v.errorKind,
+          cors: v.cors,
           note: v.partial ? v.error : (v.status === "degraded" || v.status === "failed" ? v.error : ""),
           kindResults: v.kindResults,
           latencyMs: v.latencyMs > 0 ? v.latencyMs : 0,
@@ -417,6 +440,7 @@ export default {
           partial: v.partial,
           error: v.error,
           errorKind: v.errorKind,
+          cors: v.cors,
           kindResults: v.kindResults,
           verification: "single",
           latencyMs: v.latencyMs > 0 ? v.latencyMs : 0,

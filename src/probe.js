@@ -23,6 +23,13 @@ const UA = BROWSER_UA;
 // are probed separately: many mirrors serve downloads/archives fine while their
 // raw route is throttled or broken (and vice versa).
 export const ARCHIVE_PROBE_URL = "https://github.com/git/git/archive/refs/tags/v2.43.0.zip";
+// Repository-page sample for the web kind. Mirrors that proxy archives/raw fine
+// may still 404 a repo page (e.g. gh.monlor.com), so web is measured separately
+// and kept as a soft kind (never drags the download overall status down).
+export const WEB_PROBE_URL = "https://github.com/cloudflare/workers-rs";
+// Web/git/gist pages are a bonus capability: they are measured for per-kind
+// routing but never drag the mirror's overall download status down.
+export const SOFT_KINDS = new Set(["web"]);
 export const DNS_DOH_ENDPOINT = "https://cloudflare-dns.com/dns-query";
 const DNS_TIMEOUT_MS = 2000;
 
@@ -128,6 +135,7 @@ export function kindFailureRow(mirror, extra = {}) {
     status: 0,
     server: "",
     cfRay: "",
+    cors: "unknown", // no HTTP response: browser CORS is not proven either way
     error: "",
     errorKind: "",
     kind: "",
@@ -310,6 +318,12 @@ export async function probeOne(mirror, candidates, opts = {}) {
   if (throttled) errorKind = "throttled";
   else if (!contentOk) errorKind = "content";
   else if (!okStatus) errorKind = "http";
+  // Browser CORS: without Access-Control-Allow-Origin the console's in-browser
+  // probe cannot read the body even when the server answers. `*` is the safe
+  // "any origin" case; a specific origin only works for that origin; absent
+  // means the browser will block the read.
+  const acao = res.headers.get("access-control-allow-origin") || "";
+  const cors = acao === "*" ? "yes" : (acao ? "origin" : "no");
   return {
     id: mirror.id,
     kind,
@@ -321,6 +335,7 @@ export async function probeOne(mirror, candidates, opts = {}) {
     status: res.status,
     server: serverHeader,
     cfRay,
+    cors,
     errorKind,
     error: throttled
       ? (res.status === 429 ? "HTTP 429（被限流）" : "HTTP 403（被拒绝）")
@@ -343,7 +358,8 @@ function kindLabel(k) {
  * mirror that serves downloads but not raw reads as
  * "部分可用（raw 不可用）" instead of a blanket ok or failed.
  */
-export function aggregateKindResults(perKind) {
+export function aggregateKindResults(perKind, opts = {}) {
+  const soft = opts.softKinds || new Set();
   const kindResults = {};
   const rows = [];
   for (const key of Object.keys(perKind || {})) {
@@ -361,33 +377,47 @@ export function aggregateKindResults(perKind) {
       errorKind: r.errorKind || "",
       server: r.server || "",
       cfRay: r.cfRay || "",
+      cors: r.cors || "unknown",
     };
     rows.push(kindResults[key]);
   }
   if (!rows.length) {
     return {
       reachable: false, ok: false, throttled: false, latencyMs: 0, speedBps: 0,
-      status: 0, server: "", cfRay: "", error: "镜像不支持探针样本", errorKind: "",
+      status: 0, server: "", cfRay: "", cors: "unknown", error: "镜像不支持探针样本", errorKind: "",
       kindResults: {},
     };
   }
-  const okRows = rows.filter((r) => r.ok);
-  const allOk = okRows.length === rows.length;
+  // Overall status reflects the primary download kinds only. Soft kinds (web
+  // pages) are measured for per-kind routing but must not turn a mirror that
+  // serves downloads fine into "degraded" just because it 404s repo pages.
+  const poolRows = rows.filter((r) => !soft.has(r.kind));
+  const effective = poolRows.length ? poolRows : rows;
+  const okRows = effective.filter((r) => r.ok);
+  const allOk = okRows.length === effective.length;
   const anyOk = okRows.length > 0;
-  const allThrottled = rows.every((r) => r.throttled);
-  const primary = kindResults.raw || kindResults.release || rows[0];
-  const failedKinds = rows.filter((r) => !r.ok).map((r) => r.kind);
+  const allThrottled = effective.every((r) => r.throttled);
+  const primary = kindResults.raw || kindResults.release || effective[0];
+  const failedKinds = effective.filter((r) => !r.ok).map((r) => r.kind);
   const partial = anyOk && !allOk;
   let error = "";
   let errorKind = "";
   if (partial) {
     error = "部分可用（" + failedKinds.map(kindLabel).join("、") + " 不可用）";
-    const firstBad = rows.find((r) => !r.ok);
+    const firstBad = effective.find((r) => !r.ok);
     errorKind = (firstBad && firstBad.errorKind) || "partial";
   } else if (!allOk) {
-    const withReason = rows.find((r) => r.error) || {};
+    const withReason = effective.find((r) => r.error) || {};
     error = withReason.error || "不可用";
     errorKind = withReason.errorKind || "";
+  }
+  // Best browser-CORS signal across measured kinds (yes > origin > no > unknown).
+  let cors = "unknown";
+  for (const r of rows) {
+    const c = r.cors || "unknown";
+    if (c === "yes") { cors = "yes"; break; }
+    if (c === "origin" && cors !== "yes") cors = "origin";
+    else if (c === "no" && cors === "unknown") cors = "no";
   }
   return {
     reachable: rows.some((r) => r.reachable),
@@ -398,6 +428,7 @@ export function aggregateKindResults(perKind) {
     status: primary.status || 0,
     server: primary.server || "",
     cfRay: primary.cfRay || "",
+    cors,
     error,
     errorKind,
     kindResults,
@@ -412,9 +443,11 @@ export function aggregateKindResults(perKind) {
 export async function probeKinds(mirror, kindCandidates, opts = {}) {
   const kinds = (mirror && mirror.kinds) || [];
   const perKind = {};
+  const softKinds = new Set();
   for (const kc of kindCandidates || []) {
     if (!kc || !kc.kind) continue;
     if (kinds.length && !kinds.includes(kc.kind)) continue;
+    if (kc.soft) softKinds.add(kc.kind);
     const r = await probeOne(mirror, kc.candidates || [], {
       ...opts,
       kind: kc.kind,
@@ -422,5 +455,5 @@ export async function probeKinds(mirror, kindCandidates, opts = {}) {
     });
     perKind[kc.kind] = r;
   }
-  return { id: mirror.id, ...aggregateKindResults(perKind) };
+  return { id: mirror.id, ...aggregateKindResults(perKind, { softKinds }) };
 }

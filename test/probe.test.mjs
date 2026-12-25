@@ -177,6 +177,55 @@ test("aggregateKindResults: both kinds ok is the only full ok", () => {
   assert.equal(r.latencyMs, 20);
 });
 
+test("aggregateKindResults: best CORS signal is propagated (yes > origin > no)", () => {
+  const r = aggregateKindResults({
+    raw: { ok: true, reachable: true, latencyMs: 20, status: 200, cors: "no" },
+    archive: { ok: true, reachable: true, latencyMs: 40, status: 200, cors: "yes" },
+    web: { ok: true, reachable: true, latencyMs: 30, status: 200, cors: "origin" },
+  });
+  assert.equal(r.cors, "yes");
+  assert.equal(r.kindResults.raw.cors, "no");
+  assert.equal(r.kindResults.web.cors, "origin");
+});
+
+test("aggregateKindResults: a soft web failure never degrades the download status", () => {
+  const r = aggregateKindResults({
+    raw: { ok: true, reachable: true, latencyMs: 20, status: 200, cors: "yes" },
+    archive: { ok: true, reachable: true, latencyMs: 40, status: 200, cors: "yes" },
+    web: { ok: false, reachable: true, latencyMs: 0, status: 404, cors: "yes" },
+  }, { softKinds: new Set(["web"]) });
+  // Downloads (raw+archive) are fine: overall stays ok, not degraded by web 404.
+  assert.equal(r.ok, true);
+  assert.equal(r.error, "");
+  assert.equal(r.kindResults.web.ok, false);
+  assert.equal(r.kindResults.web.status, 404);
+});
+
+test("probeOne: records browser CORS from the Access-Control-Allow-Origin header", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => res(200, "ok", {
+    "content-type": "text/plain",
+    "access-control-allow-origin": "*",
+  });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(r.cors, "yes");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: absent Access-Control-Allow-Origin means no browser CORS", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => res(200, "ok", { "content-type": "text/plain" });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(r.cors, "no");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 test("probeOne: latency timeout is labelled timeout without spending DoH", async () => {
   const orig = globalThis.fetch;
   let calls = 0;
