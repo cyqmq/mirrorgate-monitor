@@ -200,7 +200,9 @@ function rotatingIds(items, count, bucket) {
   const out = new Set();
   if (!items.length || count <= 0) return out;
   const n = Math.min(count, items.length);
-  const start = ((bucket % items.length) + items.length) % items.length;
+  // Advance by the slice width, not by one: adjacent passes must NOT overlap
+  // by n-1 mirrors (which left the tail of the catalog stale for many passes).
+  const start = (((bucket * n) % items.length) + items.length) % items.length;
   for (let i = 0; i < n; i++) out.add(items[(start + i) % items.length].id);
   return out;
 }

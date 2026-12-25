@@ -47,6 +47,15 @@ const mirrors = (src.mirrors || []).map((m) => ({
         latencyMs: m.baseline.latencyMs || 0,
         speedBps: m.baseline.speedBps || 0,
         reliability: m.baseline.reliability ?? null,
+        // Preserve the per-kind split and single/multi-vantage marker so the
+        // monitor/status page never mistakes a single-point precheck for a
+        // multi-vantage verified baseline (and shows partial raw/archive).
+        ...(m.baseline.verification ? { verification: m.baseline.verification } : {}),
+        ...(m.baseline.partial ? { partial: true } : {}),
+        ...(m.baseline.error ? { error: m.baseline.error } : {}),
+        ...(m.baseline.errorKind ? { errorKind: m.baseline.errorKind } : {}),
+        ...(m.baseline.note ? { note: m.baseline.note } : {}),
+        ...(m.baseline.kindResults ? { kindResults: m.baseline.kindResults } : {}),
       }
     : null,
 }));
