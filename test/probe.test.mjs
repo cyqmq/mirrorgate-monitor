@@ -97,3 +97,29 @@ test("probeOne: unsupported mirror returns error without fetching", async () => 
     globalThis.fetch = orig;
   }
 });
+
+test("probeOne: a 200 'ok' keep-alive reply (text/plain) is not usable", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response("ok", { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(r.reachable, true);
+    assert.equal(r.ok, false, "a keep-alive 'ok' body must fail content verification");
+    assert.match(r.error, /探活响应/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: a text/plain body carrying the probe marker is usable", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response("MirrorGate fixed latency probe sample\nhttps://github.com/cyqmq/mirrorgate\n", { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(r.reachable, true);
+    assert.equal(r.ok, true, "the real probe sample must pass content verification");
+    assert.equal(r.error, "");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
