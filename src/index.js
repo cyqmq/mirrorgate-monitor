@@ -11,7 +11,7 @@
  *   scheduled (cron)       -> probe mirrors, write D1, aggregate, prune
  */
 import mirrorData from "./mirrors.json";
-import { probeKinds, ARCHIVE_PROBE_URL } from "./probe.js";
+import { probeKinds, aggregateKindResults, ARCHIVE_PROBE_URL } from "./probe.js";
 
 const MIRRORS = (mirrorData.mirrors || []).filter((m) => !m.offlineSince);
 const PROBE_URLS = mirrorData.probeUrls || {};
@@ -183,14 +183,72 @@ async function aggregateHour(db, hour, mirrorIds) {
   }
 }
 
+// A free-plan Worker invocation may only make ~50 subrequests. Probing raw +
+// archive + DoH diagnosis for all 35 mirrors every 5 minutes would blow that
+// budget (the tail mirrors then fail with "无法连接镜像"). Runs are budgeted:
+//   - raw: all mirrors (latency; + speed sample on the hourly pass for a slice)
+//   - archive: a rotating slice each pass, carrying the previous archive result
+//     forward for the rest (every mirror refreshes within ~30 minutes)
+//   - DoH DNS/blocked diagnosis: previous failures first, then a rotating slice
+// Worst case: 35 raw + 6 archive/speed + 8 DoH = 49 subrequests.
+const ARCHIVE_SLICE = 6;
+const SPEED_SLICE = 6;
+const DIAGNOSE_SLICE = 8;
+const FIVE_MIN_MS = 5 * 60 * 1000;
+
+function rotatingIds(items, count, bucket) {
+  const out = new Set();
+  if (!items.length || count <= 0) return out;
+  const n = Math.min(count, items.length);
+  const start = ((bucket % items.length) + items.length) % items.length;
+  for (let i = 0; i < n; i++) out.add(items[(start + i) % items.length].id);
+  return out;
+}
+
 async function runProbePass(env, withSpeed) {
   await initSchema(env.DB);
   const now = Date.now();
   const hour = truncateHour(now);
+  const bucket = Math.floor(now / FIVE_MIN_MS);
   const ids = MIRRORS.map((m) => m.id);
 
+  // Previous rows: carry forward kinds not probed this pass, and prioritize
+  // DNS/blocked diagnosis for mirrors that failed last time.
+  const prevRows = await latestPerMirror(env.DB, 0);
+  const prevById = Object.fromEntries(prevRows.map((r) => [r.id, r]));
+
+  const archiveIds = withSpeed ? new Set() : rotatingIds(MIRRORS, ARCHIVE_SLICE, bucket);
+  const speedIds = withSpeed ? rotatingIds(MIRRORS, SPEED_SLICE, bucket) : new Set();
+  const diagnoseIds = new Set(rotatingIds(MIRRORS, DIAGNOSE_SLICE, bucket));
+  let extra = 0;
+  for (const r of prevRows) {
+    if (extra >= DIAGNOSE_SLICE) break;
+    const failed = !r.ok || !r.reachable;
+    if (failed && !diagnoseIds.has(r.id)) { diagnoseIds.add(r.id); extra++; }
+  }
+  // Keep the worst-case subrequest budget bounded even if many mirrors fail.
+  while (diagnoseIds.size > DIAGNOSE_SLICE) {
+    const first = diagnoseIds.values().next().value;
+    diagnoseIds.delete(first);
+  }
+
   const results = await pool(MIRRORS, async (m) => {
-    const r = await probeKinds(m, PROBE_KINDS, { withSpeed });
+    const prev = prevById[m.id];
+    const prevKinds = parseKindResults(prev);
+    const kindCandidates = [{ kind: "raw", candidates: PROBE_CANDIDATES }];
+    if (archiveIds.has(m.id)) kindCandidates.push(PROBE_KINDS[1]);
+    let r = await probeKinds(m, kindCandidates, {
+      withSpeed: withSpeed && speedIds.has(m.id),
+      allowDns: diagnoseIds.has(m.id),
+    });
+    // Carry the previous archive verdict forward when archive was not measured
+    // in this pass (the full mirror still gets a fresh raw sample).
+    if (!archiveIds.has(m.id) && prevKinds && prevKinds.archive && r.kindResults && r.kindResults.raw) {
+      const merged = { raw: r.kindResults.raw, archive: prevKinds.archive };
+      // Preserve the other per-kind results from this pass too (none today).
+      for (const k of Object.keys(r.kindResults)) if (!merged[k]) merged[k] = r.kindResults[k];
+      r = { ...r, ...aggregateKindResults(merged) };
+    }
     return { ...r, at: now };
   });
 

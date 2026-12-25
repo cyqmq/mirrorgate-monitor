@@ -201,7 +201,7 @@ export async function probeOne(mirror, candidates, opts = {}) {
     // Classify the failure before giving up: DNS NXDOMAIN / Facebook sinkhole
     // answers and TLS/connection resets are "DNS 污染/被阻断", not a generic
     // failed mirror.
-    const diag = await diagnoseDns(mirror, chosen.url, opts.fetchImpl || fetch);
+    const diag = opts.allowDns === false ? null : await diagnoseDns(mirror, chosen.url, opts.fetchImpl || fetch);
     let errorKind = "";
     let error = aborted ? "测速请求超时" : "无法连接镜像";
     if (diag && diag.errorKind) {
