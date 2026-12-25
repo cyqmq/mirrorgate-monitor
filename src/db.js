@@ -37,6 +37,27 @@ const SCHEMA_STATEMENTS = [
     key TEXT PRIMARY KEY,
     value INTEGER NOT NULL
   )`,
+  // Crowd-sourced visitor probe results uploaded from the console (the browser
+  // vantage): every user's one-click speed-test result, kept as a complement to
+  // the authoritative monitor/Globalping baselines. Never used to overwrite the
+  // authority — only aggregated (user-stats) as an auxiliary signal (e.g. the
+  // crowd's own CT-suspect detections).
+  `CREATE TABLE IF NOT EXISTS user_probe_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mirror_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    ok INTEGER NOT NULL,
+    reachable INTEGER NOT NULL,
+    throttled INTEGER NOT NULL DEFAULT 0,
+    latency_ms INTEGER,
+    speed_bps INTEGER,
+    status INTEGER NOT NULL DEFAULT 0,
+    conn_failed INTEGER NOT NULL DEFAULT 0,
+    ct_suspect INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_user_probe_mirror_at ON user_probe_reports (mirror_id, at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_user_probe_at ON user_probe_reports (at DESC)`,
 ];
 
 // Probes deployed before the server/cf_ray columns existed need a one-off ALTER.
@@ -128,4 +149,47 @@ export async function setWatermark(db, value) {
 /** Delete raw probes older than the retention window. */
 export async function pruneRaw(db, beforeMs) {
   await db.prepare(`DELETE FROM probes WHERE at < ?1`).bind(beforeMs).run();
+}
+
+/** Batch-insert visitor (browser vantage) probe reports. Runs in a transaction. */
+export async function insertUserProbes(db, reports) {
+  const stmt = db.prepare(
+    `INSERT INTO user_probe_reports
+       (mirror_id, at, ok, reachable, throttled, latency_ms, speed_bps, status, conn_failed, ct_suspect, error)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+  );
+  let accepted = 0;
+  await db.batch(
+    reports.map((r) =>
+      stmt.bind(
+        r.mirrorId,
+        r.at,
+        r.ok ? 1 : 0,
+        r.reachable ? 1 : 0,
+        r.throttled ? 1 : 0,
+        r.latencyMs || null,
+        r.speedBps || 0,
+        r.status || 0,
+        r.connFailed ? 1 : 0,
+        r.ctSuspect ? 1 : 0,
+        r.error || "",
+      ),
+    ),
+  );
+  return reports.length;
+}
+
+/** Crowd-sourced aggregates within a lookback (visitor-vantage results). */
+export async function userProbeStats(db, sinceMs) {
+  const rows = await db
+    .prepare(
+      `SELECT mirror_id AS id, at, ok, reachable, throttled,
+              latency_ms AS latencyMs, speed_bps AS speedBps, conn_failed AS connFailed,
+              ct_suspect AS ctSuspect
+       FROM user_probe_reports
+       WHERE at >= ?1`,
+    )
+    .bind(sinceMs)
+    .all();
+  return rows.results || [];
 }

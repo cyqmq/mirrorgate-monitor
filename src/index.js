@@ -22,12 +22,15 @@ const PROBE_CANDIDATES = [
 import {
   initSchema,
   insertProbe,
+  insertUserProbes,
+  userProbeStats,
   latestPerMirror,
   hourlySummary,
   getWatermark,
   setWatermark,
   pruneRaw,
 } from "./db.js";
+import { uploadRateOk, sanitizeReport, aggregateUserStats } from "./user-report.js";
 
 const CONCURRENCY = 4;
 const RAW_RETENTION_MS = 7 * 24 * 3600 * 1000; // keep 7 days of raw samples
@@ -48,11 +51,12 @@ function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
   return {
     "Access-Control-Allow-Origin": origin || "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin",
   };
 }
+
 
 async function pool(items, worker) {
   const out = new Array(items.length);
@@ -312,6 +316,41 @@ export default {
 
     if (path === "/api/health") {
       return json({ ok: true, mirrors: MIRRORS.length, now: Date.now() });
+    }
+
+    // Visitor (browser-vantage) probe results uploaded from the console. A
+    // fire-and-forget public endpoint: per-IP rate limited, field-sanitized,
+    // never used to overwrite the authoritative baselines — only aggregated
+    // (/api/user-stats) as an auxiliary signal (incl. the crowd's own
+    // CT-suspect detections).
+    if (path === "/api/probe-report" && request.method === "POST") {
+      await initSchema(env.DB);
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      if (!uploadRateOk(ip)) {
+        return json({ ok: false, error: "rate limited" }, 429);
+      }
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ ok: false, error: "invalid json" }, 400); }
+      if (!body || !Array.isArray(body.reports) || body.reports.length === 0) {
+        return json({ ok: false, error: "reports[] required" }, 400);
+      }
+      const now = Date.now();
+      const reports = body.reports.slice(0, 200).map((r) => sanitizeReport(r, now)).filter(Boolean);
+      if (!reports.length) return json({ ok: false, error: "no valid reports" }, 400);
+      const accepted = await insertUserProbes(env.DB, reports);
+      return json({ ok: true, accepted }, 200, { "cache-control": "no-store" });
+    }
+
+    // Crowd-sourced aggregates over the visitor-probe lookback window. Used by
+    // the console/status page as an auxiliary reference (sample size, p50/p95
+    // latency, median speed, and the number of crowd CT-suspect detections).
+    if (path === "/api/user-stats") {
+      await initSchema(env.DB);
+      const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 7), 30));
+      const since = Date.now() - days * 24 * 3600 * 1000;
+      const rows = await userProbeStats(env.DB, since);
+      const stats = aggregateUserStats(rows, since);
+      return json({ ok: true, since, days, stats }, 200, { "cache-control": "no-store" });
     }
 
     if (path.startsWith("/api/")) {

@@ -1,0 +1,94 @@
+/*
+ * Crowd-sourced visitor probe upload: sanitization, per-IP rate limiting and
+ * aggregation. Pure helpers (no D1 / network), kept out of index.js so they
+ * unit-test without importing the JSON catalog (which Node needs an import
+ * attribute for).
+ */
+
+// Per-IP upload rate limiting (per Worker instance; good enough to blunt abuse,
+// not a hard quota). In-memory Map: no KV namespace needed for a public
+// fire-and-forget endpoint. The key is the raw connection IP (used only for the
+// rate limit, never persisted or exposed).
+const uploadRate = new Map();
+const UPLOAD_RATE_MAX = 60; // reports per IP per hour (a run is ~40 max)
+
+export function uploadRateOk(ip) {
+  if (!ip) return false;
+  const now = Date.now();
+  const rec = uploadRate.get(ip);
+  if (rec) {
+    if (now - rec.winStart > 3600 * 1000) {
+      uploadRate.set(ip, { winStart: now, n: 1 });
+      return true;
+    }
+    if (rec.n >= UPLOAD_RATE_MAX) return false;
+    rec.n += 1;
+    return true;
+  }
+  uploadRate.set(ip, { winStart: now, n: 1 });
+  // Opportunistic cleanup so the map does not grow unbounded.
+  if (uploadRate.size > 5000) {
+    for (const [k, v] of uploadRate) if (now - v.winStart > 2 * 3600 * 1000) uploadRate.delete(k);
+  }
+  return true;
+}
+
+/** Normalize one uploaded report; returns null when the report is unusable. */
+export function sanitizeReport(r, now) {
+  if (!r || typeof r !== "object") return null;
+  const mirrorId = typeof r.mirrorId === "string" ? r.mirrorId.trim() : "";
+  if (!mirrorId || mirrorId.length > 80 || !/^[a-z0-9][a-z0-9._-]*$/.test(mirrorId)) return null;
+  const at = Number.isFinite(r.at) ? r.at : Number(r.at);
+  if (!Number.isFinite(at) || at < now - 7 * 24 * 3600 * 1000 || at > now + 3600 * 1000) return null;
+  const ok = !!r.ok;
+  const reachable = !!r.reachable;
+  const throttled = !!r.throttled;
+  const latencyMs = Number.isFinite(r.latencyMs) && r.latencyMs >= 0 && r.latencyMs <= 600000 ? Math.round(r.latencyMs) : null;
+  const speedBps = Number.isFinite(r.speedBps) && r.speedBps >= 0 ? Math.round(r.speedBps) : 0;
+  const status = Number.isInteger(r.status) ? r.status : 0;
+  const connFailed = !!r.connFailed;
+  const ctSuspect = !!r.ctSuspect;
+  const error = typeof r.error === "string" ? r.error.slice(0, 300) : "";
+  return { mirrorId, at, ok, reachable, throttled, latencyMs, speedBps, status, connFailed, ctSuspect, error };
+}
+
+/** Aggregate visitor reports into per-mirror stats (samples, p50/p95, median). */
+export function aggregateUserStats(rows) {
+  const byId = new Map();
+  for (const r of rows) {
+    let g = byId.get(r.id);
+    if (!g) {
+      g = { mirrorId: r.id, samples: 0, ok: 0, reachable: 0, throttled: 0, ctSuspect: 0, lats: [], speeds: [] };
+      byId.set(r.id, g);
+    }
+    g.samples += 1;
+    if (r.ok) g.ok += 1;
+    if (r.reachable) g.reachable += 1;
+    if (r.throttled) g.throttled += 1;
+    if (r.ctSuspect) g.ctSuspect += 1;
+    if (r.latencyMs > 0) g.lats.push(r.latencyMs);
+    if (r.speedBps > 0) g.speeds.push(r.speedBps);
+  }
+  function pct(arr, p) {
+    if (!arr.length) return 0;
+    const s = arr.slice().sort((a, b) => a - b);
+    const idx = Math.min(s.length - 1, Math.max(0, Math.round((p / 100) * (s.length - 1))));
+    return s[idx];
+  }
+  const out = [];
+  for (const g of byId.values()) {
+    out.push({
+      mirrorId: g.mirrorId,
+      samples: g.samples,
+      okRate: g.samples ? Math.round((g.ok / g.samples) * 100) / 100 : 0,
+      reachableRate: g.samples ? Math.round((g.reachable / g.samples) * 100) / 100 : 0,
+      throttled: g.throttled,
+      ctSuspect: g.ctSuspect,
+      p50LatencyMs: pct(g.lats, 50),
+      p95LatencyMs: pct(g.lats, 95),
+      medianSpeedBps: pct(g.speeds, 50),
+    });
+  }
+  out.sort((a, b) => b.samples - a.samples);
+  return out;
+}
