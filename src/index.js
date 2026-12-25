@@ -314,11 +314,14 @@ export default {
       return json({ ok: true, mirrors: MIRRORS.length, now: Date.now() });
     }
 
-    if (path === "/" || path === "/index.html" || path.startsWith("/assets/")) {
-      return env.ASSETS.fetch(request);
+    if (path.startsWith("/api/")) {
+      return json({ ok: false, error: "not found" }, 404);
     }
 
-    return new Response("Not Found", { status: 404 });
+    // Everything else (/, /index.html, /app.js, /favicon.ico, ...) is a
+    // static asset served from the public/ directory. ASSETS.fetch returns
+    // 404 for unknown paths, so this is a safe fallback.
+    return env.ASSETS.fetch(request);
   },
 
   async scheduled(event, env, ctx) {
