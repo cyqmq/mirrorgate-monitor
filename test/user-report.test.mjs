@@ -68,3 +68,22 @@ test("aggregateUserStats computes samples, p50/p95, median speed and ctSuspect",
   assert.equal(m2.ctSuspect, 1);
   assert.ok(stats[0].samples >= stats[stats.length - 1].samples, "sorted by samples desc");
 });
+
+test("aggregateUserStats buckets per region and keeps unknown region", () => {
+  const rows = [
+    { id: "m1", ok: 1, reachable: 1, throttled: 0, ctSuspect: 0, latencyMs: 40, speedBps: 0, region: "CN" },
+    { id: "m1", ok: 1, reachable: 1, throttled: 0, ctSuspect: 0, latencyMs: 60, speedBps: 0, region: "CN" },
+    { id: "m1", ok: 0, reachable: 0, throttled: 0, ctSuspect: 1, latencyMs: 0, speedBps: 0, region: "US" },
+    { id: "m2", ok: 1, reachable: 1, throttled: 0, ctSuspect: 0, latencyMs: 30, speedBps: 0 },
+  ];
+  const stats = aggregateUserStats(rows, NOW);
+  const m1 = stats.find((s) => s.mirrorId === "m1");
+  const m2 = stats.find((s) => s.mirrorId === "m2");
+  assert.equal(m1.samples, 3);
+  assert.equal(m1.regions.CN.samples, 2);
+  assert.equal(m1.regions.CN.okRate, 1);
+  assert.equal(m1.regions.CN.p50LatencyMs, 60);
+  assert.equal(m1.regions.US.samples, 1);
+  assert.equal(m1.regions.US.okRate, 0);
+  assert.equal(m2.regions["?"].samples, 1, "missing region falls into unknown bucket");
+});

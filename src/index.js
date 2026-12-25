@@ -518,7 +518,10 @@ export default {
         return json({ ok: false, error: "reports[] required" }, 400);
       }
       const now = Date.now();
-      const reports = body.reports.slice(0, 200).map((r) => sanitizeReport(r, now)).filter(Boolean);
+      // Region comes from Cloudflare's geo header (country code), never the
+      // client — the console cannot spoof a crowd region.
+      const region = request.headers.get("CF-IPCountry") || "";
+      const reports = body.reports.slice(0, 200).map((r) => sanitizeReport(r, now, region)).filter(Boolean);
       if (!reports.length) return json({ ok: false, error: "no valid reports" }, 400);
       const accepted = await insertUserProbes(env.DB, reports);
       return json({ ok: true, accepted }, 200, { "cache-control": "no-store" });

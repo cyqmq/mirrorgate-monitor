@@ -56,6 +56,7 @@ const SCHEMA_STATEMENTS = [
     status INTEGER NOT NULL DEFAULT 0,
     conn_failed INTEGER NOT NULL DEFAULT 0,
     ct_suspect INTEGER NOT NULL DEFAULT 0,
+    region TEXT NOT NULL DEFAULT '',
     error TEXT NOT NULL DEFAULT ''
   )`,
   `CREATE INDEX IF NOT EXISTS idx_user_probe_mirror_at ON user_probe_reports (mirror_id, at DESC)`,
@@ -79,11 +80,21 @@ async function ensureProbeColumns(db) {
   }
 }
 
+// Visitor-probe rows deployed before the region column need a one-off ALTER too.
+async function ensureUserProbeColumns(db) {
+  const info = await db.prepare(`PRAGMA table_info(user_probe_reports)`).all();
+  const names = new Set((info.results || []).map((c) => c.name));
+  if (!names.has("region")) {
+    await db.prepare(`ALTER TABLE user_probe_reports ADD COLUMN region TEXT NOT NULL DEFAULT ''`).run();
+  }
+}
+
 export async function initSchema(db) {
   for (const sql of SCHEMA_STATEMENTS) {
     await db.prepare(sql).run();
   }
   await ensureProbeColumns(db);
+  await ensureUserProbeColumns(db);
 }
 
 export async function insertProbe(db, p) {
@@ -165,8 +176,8 @@ export async function pruneRaw(db, beforeMs) {
 export async function insertUserProbes(db, reports) {
   const stmt = db.prepare(
     `INSERT INTO user_probe_reports
-       (mirror_id, at, ok, reachable, throttled, latency_ms, speed_bps, status, conn_failed, ct_suspect, error)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+       (mirror_id, at, ok, reachable, throttled, latency_ms, speed_bps, status, conn_failed, ct_suspect, region, error)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
   );
   let accepted = 0;
   await db.batch(
@@ -182,6 +193,7 @@ export async function insertUserProbes(db, reports) {
         r.status || 0,
         r.connFailed ? 1 : 0,
         r.ctSuspect ? 1 : 0,
+        r.region || "",
         r.error || "",
       ),
     ),
@@ -195,7 +207,7 @@ export async function userProbeStats(db, sinceMs) {
     .prepare(
       `SELECT mirror_id AS id, at, ok, reachable, throttled,
               latency_ms AS latencyMs, speed_bps AS speedBps, conn_failed AS connFailed,
-              ct_suspect AS ctSuspect
+              ct_suspect AS ctSuspect, region
        FROM user_probe_reports
        WHERE at >= ?1`,
     )

@@ -34,7 +34,7 @@ export function uploadRateOk(ip) {
 }
 
 /** Normalize one uploaded report; returns null when the report is unusable. */
-export function sanitizeReport(r, now) {
+export function sanitizeReport(r, now, region = "") {
   if (!r || typeof r !== "object") return null;
   const mirrorId = typeof r.mirrorId === "string" ? r.mirrorId.trim() : "";
   if (!mirrorId || mirrorId.length > 80 || !/^[a-z0-9][a-z0-9._-]*$/.test(mirrorId)) return null;
@@ -49,7 +49,9 @@ export function sanitizeReport(r, now) {
   const connFailed = !!r.connFailed;
   const ctSuspect = !!r.ctSuspect;
   const error = typeof r.error === "string" ? r.error.slice(0, 300) : "";
-  return { mirrorId, at, ok, reachable, throttled, latencyMs, speedBps, status, connFailed, ctSuspect, error };
+  // Region comes from the server (Cloudflare CF-IPCountry), never the client.
+  const cleanRegion = typeof region === "string" ? region.slice(0, 8).replace(/[^A-Za-z0-9_-]/g, "") : "";
+  return { mirrorId, at, ok, reachable, throttled, latencyMs, speedBps, status, connFailed, ctSuspect, region: cleanRegion, error };
 }
 
 /** Aggregate visitor reports into per-mirror stats (samples, p50/p95, median). */
@@ -58,7 +60,7 @@ export function aggregateUserStats(rows) {
   for (const r of rows) {
     let g = byId.get(r.id);
     if (!g) {
-      g = { mirrorId: r.id, samples: 0, ok: 0, reachable: 0, throttled: 0, ctSuspect: 0, lats: [], speeds: [] };
+      g = { mirrorId: r.id, samples: 0, ok: 0, reachable: 0, throttled: 0, ctSuspect: 0, lats: [], speeds: [], regions: new Map() };
       byId.set(r.id, g);
     }
     g.samples += 1;
@@ -68,6 +70,13 @@ export function aggregateUserStats(rows) {
     if (r.ctSuspect) g.ctSuspect += 1;
     if (r.latencyMs > 0) g.lats.push(r.latencyMs);
     if (r.speedBps > 0) g.speeds.push(r.speedBps);
+    const reg = (r.region || "").slice(0, 8) || "?";
+    let rg = g.regions.get(reg);
+    if (!rg) { rg = { samples: 0, ok: 0, reachable: 0, lats: [] }; g.regions.set(reg, rg); }
+    rg.samples += 1;
+    if (r.ok) rg.ok += 1;
+    if (r.reachable) rg.reachable += 1;
+    if (r.latencyMs > 0) rg.lats.push(r.latencyMs);
   }
   function pct(arr, p) {
     if (!arr.length) return 0;
@@ -77,6 +86,16 @@ export function aggregateUserStats(rows) {
   }
   const out = [];
   for (const g of byId.values()) {
+    const regions = {};
+    for (const [reg, rg] of g.regions.entries()) {
+      if (rg.samples < 1) continue;
+      regions[reg] = {
+        samples: rg.samples,
+        okRate: Math.round((rg.ok / rg.samples) * 100) / 100,
+        reachableRate: Math.round((rg.reachable / rg.samples) * 100) / 100,
+        p50LatencyMs: pct(rg.lats, 50),
+      };
+    }
     out.push({
       mirrorId: g.mirrorId,
       samples: g.samples,
@@ -87,6 +106,7 @@ export function aggregateUserStats(rows) {
       p50LatencyMs: pct(g.lats, 50),
       p95LatencyMs: pct(g.lats, 95),
       medianSpeedBps: pct(g.speeds, 50),
+      regions,
     });
   }
   out.sort((a, b) => b.samples - a.samples);
