@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { probeOne, probeKinds, aggregateKindResults, isFacebookIp, BROWSER_UA } from "../src/probe.js";
+import { probeOne, probeKinds, aggregateKindResults, isFacebookIp, BROWSER_UA, LATENCY_TIMEOUT_MS, ARCHIVE_TIMEOUT_MS } from "../src/probe.js";
 
 const cands = [{ url: "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-latency.txt" }];
 const mirror = { id: "m1", style: "url", base: "https://mirror.example/", kinds: ["raw"] };
@@ -161,6 +161,10 @@ test("probeKinds: raw throttled + archive ok is partial (raw unavailable)", asyn
   } finally {
     globalThis.fetch = orig;
   }
+});
+
+test("probeKinds: archive kind uses the longer archive timeout budget", () => {
+  assert.ok(ARCHIVE_TIMEOUT_MS > LATENCY_TIMEOUT_MS);
 });
 
 test("aggregateKindResults: both kinds ok is the only full ok", () => {

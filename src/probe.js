@@ -8,6 +8,10 @@
 import { probeURLFor } from "./lib/mirror-url.mjs";
 
 export const LATENCY_TIMEOUT_MS = 4500;
+// Archive probes hit a large zip (cold mirrors may take seconds to fetch it
+// upstream before sending headers); give them a longer first-byte budget so a
+// slow archive route (e.g. chenc) is not mislabelled as timeout/failed.
+export const ARCHIVE_TIMEOUT_MS = 8000;
 export const SPEED_TIMEOUT_MS = 8000;
 export const SPEED_BYTES = 256 * 1024; // 256 KiB sample
 // Some mirrors sit behind a WAF (e.g. aaPanel on github.ednovas.xyz) that
@@ -185,7 +189,8 @@ export async function probeOne(mirror, candidates, opts = {}) {
 
   // ---- latency: time until response headers arrive ----
   const latCtl = new AbortController();
-  const latTimer = setTimeout(() => latCtl.abort(), LATENCY_TIMEOUT_MS);
+  const latTimeout = opts.timeoutMs || (kind === "archive" ? ARCHIVE_TIMEOUT_MS : LATENCY_TIMEOUT_MS);
+  const latTimer = setTimeout(() => latCtl.abort(), latTimeout);
   const t0 = Date.now();
   let res;
   try {
