@@ -11,7 +11,7 @@
  *   scheduled (cron)       -> probe mirrors, write D1, aggregate, prune
  */
 import mirrorData from "./mirrors.json";
-import { probeOne } from "./probe.js";
+import { probeKinds, ARCHIVE_PROBE_URL } from "./probe.js";
 
 const MIRRORS = (mirrorData.mirrors || []).filter((m) => !m.offlineSince);
 const PROBE_URLS = mirrorData.probeUrls || {};
@@ -19,6 +19,66 @@ const PROBE_CANDIDATES = [
   { url: PROBE_URLS.latency },
   { url: PROBE_URLS.speed },
 ];
+// Raw files and release/archive downloads are measured separately: mirrors
+// often serve one while throttling/breaking the other (chenc, free.cn.eu.org).
+const PROBE_KINDS = [
+  { kind: "raw", candidates: PROBE_CANDIDATES },
+  { kind: "archive", candidates: [{ url: PROBE_URLS.archive || ARCHIVE_PROBE_URL }] },
+];
+
+// Parse the per-kind results persisted as JSON on a probe row. Legacy rows
+// (before kind-splitting) have none and fall back to the single raw verdict.
+function parseKindResults(p) {
+  if (!p) return null;
+  if (p.kindResults && typeof p.kindResults === "object") return p.kindResults;
+  const raw = p.kindsJson;
+  if (typeof raw === "string" && raw.trim()) {
+    try {
+      const o = JSON.parse(raw);
+      if (o && typeof o === "object") return o;
+    } catch (e) { /* corrupt: fall back */ }
+  }
+  return null;
+}
+
+// Normalized view of a probe row: ok only when every probed kind is usable,
+// partial (degraded) when one kind works and another does not.
+function probeView(p) {
+  if (!p) {
+    return { status: "unknown", partial: false, kindResults: null, error: "", errorKind: "", latencyMs: 0, speedBps: 0 };
+  }
+  const kr = parseKindResults(p);
+  const rows = kr ? Object.keys(kr).map((k) => kr[k]).filter(Boolean) : [];
+  if (!rows.length) {
+    const status = p.throttled ? "throttled" : (!p.reachable || !p.ok) ? "failed" : "ok";
+    return {
+      status,
+      partial: false,
+      kindResults: null,
+      error: p.error || "",
+      errorKind: p.errorKind || "",
+      latencyMs: p.latencyMs || 0,
+      speedBps: p.speedBps || 0,
+    };
+  }
+  const okRows = rows.filter((r) => r.ok);
+  const allOk = okRows.length === rows.length;
+  const partial = okRows.length > 0 && !allOk;
+  const allThrottled = rows.every((r) => r.throttled);
+  const status = allOk ? "ok" : partial ? "degraded" : (allThrottled ? "throttled" : "failed");
+  // For a partial result the usable kind's latency/speed is the meaningful
+  // metric (the failing raw kind may have no latency at all).
+  const metricRow = partial ? okRows[0] : null;
+  return {
+    status,
+    partial,
+    kindResults: kr,
+    error: p.error || "",
+    errorKind: p.errorKind || "",
+    latencyMs: metricRow ? (metricRow.latencyMs || 0) : (p.latencyMs || 0),
+    speedBps: metricRow ? (metricRow.speedBps || 0) : (p.speedBps || 0),
+  };
+}
 import {
   initSchema,
   insertProbe,
@@ -130,7 +190,7 @@ async function runProbePass(env, withSpeed) {
   const ids = MIRRORS.map((m) => m.id);
 
   const results = await pool(MIRRORS, async (m) => {
-    const r = await probeOne(m, PROBE_CANDIDATES, { withSpeed });
+    const r = await probeKinds(m, PROBE_KINDS, { withSpeed });
     return { ...r, at: now };
   });
 
@@ -159,6 +219,7 @@ export default {
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
       const list = MIRRORS.map((m) => {
         const p = byId[m.id];
+        const v = probeView(p);
         return {
           id: m.id,
           name: m.name || m.host || m.id,
@@ -166,18 +227,25 @@ export default {
           network: m.network || "",
           region: m.region || "",
           style: m.style,
+          kinds: m.kinds || [],
           sources: m.sources || [],
           baseline: m.baseline ? { status: m.baseline.status || "unknown", latencyMs: m.baseline.latencyMs || 0, speedBps: m.baseline.speedBps || 0 } : null,
+          status: v.status,
+          partial: v.partial,
+          error: v.error,
+          errorKind: v.errorKind,
+          kindResults: v.kindResults,
+          verification: "single",
           probe: p || null,
         };
       });
-      const counts = { ok: 0, degraded: 0, throttled: 0, failed: 0, unmeasured: 0, total: list.length };
+      const counts = { ok: 0, degraded: 0, partial: 0, throttled: 0, blocked: 0, failed: 0, unmeasured: 0, total: list.length };
       for (const m of list) {
-        const p = m.probe;
-        if (!p) counts.unmeasured += 1;
-        else if (p.throttled) counts.throttled += 1;
-        else if (!p.reachable || !p.ok) counts.failed += 1;
-        else counts.ok += 1;
+        if (!m.probe) counts.unmeasured += 1;
+        else if (m.status === "ok") counts.ok += 1;
+        else if (m.status === "degraded") { counts.degraded += 1; counts.partial += 1; }
+        else if (m.status === "throttled") counts.throttled += 1;
+        else { counts.failed += 1; if (m.errorKind === "dns" || m.errorKind === "blocked") counts.blocked += 1; }
       }
       return json({ ok: true, generatedAt: Date.now(), hours, list, counts });
     }
@@ -211,7 +279,7 @@ export default {
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
       const baseline = MIRRORS.map((m) => {
         const p = byId[m.id];
-        const status = !p ? "unknown" : p.throttled ? "throttled" : !p.reachable || !p.ok ? "failed" : "ok";
+        const v = probeView(p);
         return {
           id: m.id,
           name: m.name || m.host || m.id,
@@ -222,10 +290,19 @@ export default {
           kinds: m.kinds || [],
           priority: m.priority || 50,
           sources: m.sources || [],
-          status,
-          latencyMs: p && p.latencyMs > 0 ? p.latencyMs : 0,
-          speedBps: p && p.speedBps > 0 ? p.speedBps : 0,
-          reliability: p && p.reachable && p.ok ? 1 : 0,
+          // The monitor is ONE Cloudflare vantage: ok here is a single-point
+          // precheck ("单点预检·待验证"), never the same evidence as the
+          // multi-vantage Globalping baseline. verification carries that fact.
+          status: v.status,
+          partial: v.partial,
+          verification: "single",
+          error: v.error,
+          errorKind: v.errorKind,
+          note: v.partial ? v.error : (v.status === "degraded" || v.status === "failed" ? v.error : ""),
+          kindResults: v.kindResults,
+          latencyMs: v.latencyMs > 0 ? v.latencyMs : 0,
+          speedBps: v.speedBps > 0 ? v.speedBps : 0,
+          reliability: v.status === "ok" ? 1 : (v.partial ? 0.5 : 0),
           checkedAt: p ? p.at : 0,
           source: "monitor",
         };
@@ -239,7 +316,7 @@ export default {
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
       const mirrors = MIRRORS.map((m) => {
         const p = byId[m.id];
-        const status = !p ? "unknown" : p.throttled ? "throttled" : !p.reachable || !p.ok ? "failed" : "ok";
+        const v = probeView(p);
         let hostname = "";
         try {
           hostname = new URL(m.base || m.homepage || ("https://" + m.host)).hostname;
@@ -259,9 +336,14 @@ export default {
           region: m.region || "",
           deployment: (m.meta && m.meta.deployment) || "",
           note: (m.meta && m.meta.note) || "",
-          status,
-          latencyMs: p && p.latencyMs > 0 ? p.latencyMs : 0,
-          speedBps: p && p.speedBps > 0 ? p.speedBps : 0,
+          status: v.status,
+          partial: v.partial,
+          error: v.error,
+          errorKind: v.errorKind,
+          kindResults: v.kindResults,
+          verification: "single",
+          latencyMs: v.latencyMs > 0 ? v.latencyMs : 0,
+          speedBps: v.speedBps > 0 ? v.speedBps : 0,
           server: (p && p.server) || "",
           cfRay: (p && p.cfRay) || "",
           checkedAt: p ? p.at : 0,

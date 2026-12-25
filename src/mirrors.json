@@ -5,7 +5,8 @@
   "mirrorCount": 39,
   "probeUrls": {
     "latency": "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-latency.txt",
-    "speed": "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-speed.bin"
+    "speed": "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-speed.bin",
+    "archive": "https://github.com/git/git/archive/refs/tags/v2.43.0.zip"
   },
   "mirrors": [
     {

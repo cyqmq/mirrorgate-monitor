@@ -35,7 +35,7 @@
     "mainEntity": [
       {"@type": "Question", "name": "监测站多久更新一次？", "acceptedAnswer": {"@type": "Answer", "text": "Cloudflare Worker 每 5 分钟实测全部镜像的延迟；每小时 15 分再做一次速度采样，结果写入 D1。"}},
       {"@type": "Question", "name": "数据存储在哪里？", "acceptedAnswer": {"@type": "Answer", "text": "D1 实时存储（原始样本保留 7 天，每小时聚合），MySQL 低频归档用于长期趋势。"}},
-      {"@type": "Question", "name": "状态如何判定？", "acceptedAnswer": {"@type": "Answer", "text": "按最近一次探测判定：可用（2xx/3xx）、限流（HTTP 429/403）、不可用（网络错误或非 2xx/3xx）。"}},
+      {"@type": "Question", "name": "状态如何判定？", "acceptedAnswer": {"@type": "Answer", "text": "监测站是 Cloudflare 单点预检（待 Globalping 多视点验证），raw 与 release/archive 分别探测、分别记 ok/fail：全部 kind 可用才记单点可用；部分 kind 可用显示“部分可用（如 raw 不可用）”；429/403 记限流；域名 NXDOMAIN、解析到 Facebook IP 或 TLS 连接被重置归为“DNS 污染/被阻断”。"}},
       {"@type": "Question", "name": "与 go. 加速链接有什么关系？", "acceptedAnswer": {"@type": "Answer", "text": "监测结果用于 go. 路由自动选用最佳镜像；站点基线来自 Globalping 多区域实测，与本机实测相互校验。"}},
       {"@type": "Question", "name": "为什么显示“本机实测，非站点基线”？", "acceptedAnswer": {"@type": "Answer", "text": "当前状态卡片是您本机浏览器对每条镜像的实测结果，基线列是站点 Globalping 基线，两者结合判断镜像当前是否真的可用。"}}
     ]
@@ -76,17 +76,17 @@
 <body>
   <header>
     <h1>MirrorGate 监测站 <span class="refresh" id="updated"></span></h1>
-    <p>Cloudflare Worker 每 5 分钟用仓库固定样本实测全部镜像，D1 实时存储，MySQL 低频归档。</p>
+    <p>Cloudflare Worker 每 5 分钟用仓库固定样本实测全部镜像（单点预检，raw 与 archive 分开），D1 实时存储，MySQL 低频归档。</p>
   </header>
   <main class="wrap">
     <div class="cards" id="cards"></div>
 
     <div class="panel">
-      <h2>当前状态（本机实测，非站点基线）</h2>
+      <h2>当前状态（Cloudflare 单点预检·待多视点验证；raw 与 archive 分开判定）</h2>
       <div class="table-scroll">
         <table>
           <thead><tr>
-            <th>镜像</th><th>状态</th><th>延迟</th><th>速度</th><th>基线延迟/速度</th><th>最近测于</th>
+            <th>镜像</th><th>状态</th><th>类型拆分</th><th>延迟</th><th>速度</th><th>基线延迟/速度</th><th>最近测于</th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table>

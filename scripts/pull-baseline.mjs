@@ -29,7 +29,7 @@ if (!data.ok) throw new Error("baseline fetch failed: " + JSON.stringify(data));
 
 const map = {};
 for (const m of data.baseline || []) {
-  map[m.id] = {
+  const e = {
     source: "monitor",
     checkedAt: m.checkedAt || null,
     status: m.status,
@@ -37,6 +37,12 @@ for (const m of data.baseline || []) {
     speedBps: m.speedBps || 0,
     reliability: m.reliability || 0,
   };
+  if (m.partial) e.partial = true;
+  if (m.error) e.error = m.error;
+  if (m.errorKind) e.errorKind = m.errorKind;
+  if (m.note) e.note = m.note;
+  if (m.kindResults) e.kindResults = m.kindResults;
+  map[m.id] = e;
 }
 
 if (dryRun) {

@@ -10,18 +10,54 @@ let speedChart = null;
 let latencyChart = null;
 let mirrorOptions = [];
 
-function pill(status) {
-  if (!status) return '<span class="pill muted">未测</span>';
-  if (status === "throttled") return '<span class="pill warn">限流</span>';
-  if (status === "failed") return '<span class="pill bad">不可用</span>';
-  return '<span class="pill ok">可用</span>';
+const KIND_NAMES = { raw: "raw", archive: "archive", release: "release" };
+
+function failingKinds(m) {
+  const kr = m && m.kindResults;
+  if (!kr) return [];
+  return Object.keys(kr).filter((k) => kr[k] && !kr[k].ok);
 }
 
-function statusOf(p) {
-  if (!p) return null;
-  if (p.throttled) return "throttled";
-  if (!p.reachable || !p.ok) return "failed";
+function pill(status, m) {
+  if (!status) return '<span class="pill muted">未测</span>';
+  if (status === "partial") {
+    const bad = failingKinds(m);
+    return '<span class="pill warn">部分可用' + (bad.length ? "（" + esc(bad.map((k) => KIND_NAMES[k] || k).join("、")) + " 不可用）" : "") + "</span>";
+  }
+  if (status === "blocked") return '<span class="pill bad" title="' + esc((m && (m.error || "DNS 污染/解析被劫持/TLS 连接被阻断")) || "") + '">DNS 污染/被阻断</span>';
+  if (status === "throttled") return '<span class="pill warn">限流</span>';
+  if (status === "failed") return '<span class="pill bad">不可用</span>';
+  // Single Cloudflare vantage: not the same evidence as the multi-vantage
+  // Globalping baseline, so it is deliberately NOT painted as green "ok".
+  return '<span class="pill warn" title="Cloudflare 单点预检通过；尚未经 Globalping 多视点验证">单点可用·待验证</span>';
+}
+
+function statusOf(m) {
+  if (!m || !m.probe) return null;
+  const kr = m.kindResults;
+  if (kr && Object.keys(kr).length) {
+    const rows = Object.keys(kr).map((k) => kr[k]).filter(Boolean);
+    const ok = rows.filter((r) => r.ok);
+    if (ok.length === rows.length) return "ok";
+    if (ok.length > 0) return "partial";
+    if (rows.every((r) => r.throttled)) return "throttled";
+    if (rows.some((r) => r.errorKind === "dns" || r.errorKind === "blocked")) return "blocked";
+    return "failed";
+  }
+  if (m.probe.throttled) return "throttled";
+  if (!m.probe.reachable || !m.probe.ok) return (m.probe.errorKind === "dns" || m.probe.errorKind === "blocked") ? "blocked" : "failed";
   return "ok";
+}
+
+function kindCell(m) {
+  const kr = m && m.kindResults;
+  if (!kr || !Object.keys(kr).length) return '<span class="muted">未拆分</span>';
+  return Object.keys(kr).map((k) => {
+    const r = kr[k] || {};
+    const cls = r.ok ? "ok" : (r.errorKind === "dns" || r.errorKind === "blocked") ? "bad" : "warn";
+    const txt = r.ok ? "可用" : (r.errorKind === "dns" || r.errorKind === "blocked") ? "阻断" : (r.throttled ? "限流" : "不可用");
+    return '<span class="pill ' + cls + '" title="' + esc((k + ": " + (r.ok ? "可用" : (r.error || "不可用")))) + '">' + esc(KIND_NAMES[k] || k) + " " + txt + "</span>";
+  }).join(" ");
 }
 
 function renderCards(sum) {
@@ -29,9 +65,10 @@ function renderCards(sum) {
   const avail = c.ok + c.degraded;
   $("cards").innerHTML =
     card(c.total, "镜像总数") +
-    card(avail, "当前可用") +
-    card(c.throttled, "限流") +
-    card(c.failed, "不可用") +
+    card(c.ok || 0, "单点可用（待多视点验证）") +
+    card(c.partial || 0, "部分可用（按 kind 拆分）") +
+    card(c.blocked || 0, "DNS 污染/被阻断") +
+    card(c.failed || 0, "不可用") +
     card(c.unmeasured, "未实测");
 }
 function card(v, label) {
@@ -42,11 +79,12 @@ function renderRows(sum) {
   const tbody = $("rows");
   const rows = (sum.list || []).map((m) => {
     const p = m.probe;
-    const st = statusOf(p);
+    const st = statusOf(m);
     return (
       "<tr>" +
       "<td><strong>" + esc(m.name) + "</strong>" + (m.network ? " <small>" + esc(m.network) + "</small>" : "") + "</td>" +
-      '<td>' + pill(st) + "</td>" +
+      "<td>" + pill(st, m) + "</td>" +
+      '<td class="kind-cell">' + kindCell(m) + "</td>" +
       '<td class="num">' + fmtMs(p && p.latencyMs) + "</td>" +
       '<td class="num">' + fmtSpeed(p && p.speedBps) + "</td>" +
       '<td class="num muted">' + fmtMs(m.baseline && m.baseline.latencyMs) + " / " + fmtSpeed(m.baseline && m.baseline.speedBps) + "</td>" +
@@ -54,7 +92,7 @@ function renderRows(sum) {
       "</tr>"
     );
   }).join("");
-  tbody.innerHTML = rows || "<tr><td colspan=6>暂无数据。</td></tr>";
+  tbody.innerHTML = rows || "<tr><td colspan=7>暂无数据。</td></tr>";
   $("updated").textContent = "更新于 " + fmtTime(sum.generatedAt);
 }
 

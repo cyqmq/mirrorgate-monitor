@@ -16,6 +16,8 @@ const SCHEMA_STATEMENTS = [
     speed_bps INTEGER,
     status INTEGER NOT NULL DEFAULT 0,
     error TEXT NOT NULL DEFAULT '',
+    error_kind TEXT NOT NULL DEFAULT '',
+    kinds_json TEXT NOT NULL DEFAULT '',
     server TEXT NOT NULL DEFAULT '',
     cf_ray TEXT NOT NULL DEFAULT ''
   )`,
@@ -65,7 +67,12 @@ const SCHEMA_STATEMENTS = [
 async function ensureProbeColumns(db) {
   const info = await db.prepare(`PRAGMA table_info(probes)`).all();
   const names = new Set((info.results || []).map((c) => c.name));
-  for (const [col, def] of [["server", "TEXT NOT NULL DEFAULT ''"], ["cf_ray", "TEXT NOT NULL DEFAULT ''"]]) {
+  for (const [col, def] of [
+    ["server", "TEXT NOT NULL DEFAULT ''"],
+    ["cf_ray", "TEXT NOT NULL DEFAULT ''"],
+    ["error_kind", "TEXT NOT NULL DEFAULT ''"],
+    ["kinds_json", "TEXT NOT NULL DEFAULT ''"],
+  ]) {
     if (!names.has(col)) {
       await db.prepare(`ALTER TABLE probes ADD COLUMN ${col} ${def}`).run();
     }
@@ -82,8 +89,8 @@ export async function initSchema(db) {
 export async function insertProbe(db, p) {
   await db
     .prepare(
-      `INSERT INTO probes (mirror_id, at, ok, reachable, throttled, latency_ms, speed_bps, status, error, server, cf_ray)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+      `INSERT INTO probes (mirror_id, at, ok, reachable, throttled, latency_ms, speed_bps, status, error, error_kind, kinds_json, server, cf_ray)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
     )
     .bind(
       p.id,
@@ -95,6 +102,8 @@ export async function insertProbe(db, p) {
       p.speedBps || 0,
       p.status || 0,
       p.error || "",
+      p.errorKind || "",
+      p.kindResults ? JSON.stringify(p.kindResults) : (p.kindsJson || ""),
       p.server || "",
       p.cfRay || "",
     )
@@ -107,6 +116,7 @@ export async function latestPerMirror(db, sinceMs) {
     .prepare(
       `SELECT mirror_id AS id, at, ok, reachable, throttled,
               latency_ms AS latencyMs, speed_bps AS speedBps, status, error,
+              error_kind AS errorKind, kinds_json AS kindsJson,
               server, cf_ray AS cfRay
        FROM probes
        WHERE at >= ?1

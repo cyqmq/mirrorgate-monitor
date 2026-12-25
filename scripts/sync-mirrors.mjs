@@ -54,6 +54,7 @@ const mirrors = (src.mirrors || []).map((m) => ({
 const probeUrls = {
   latency: src.probeUrls?.latency || "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-latency.txt",
   speed: src.probeUrls?.speed || "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-speed.bin",
+  archive: src.probeUrls?.archive || "https://github.com/git/git/archive/refs/tags/v2.43.0.zip",
 };
 
 const out = {

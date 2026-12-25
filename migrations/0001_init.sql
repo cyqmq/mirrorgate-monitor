@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS probes (
   speed_bps INTEGER,            -- 0 when not sampled this round
   status INTEGER NOT NULL DEFAULT 0,
   error TEXT NOT NULL DEFAULT '',
+  error_kind TEXT NOT NULL DEFAULT '',
+  kinds_json TEXT NOT NULL DEFAULT '',
   server TEXT NOT NULL DEFAULT '',
   cf_ray TEXT NOT NULL DEFAULT ''
 );

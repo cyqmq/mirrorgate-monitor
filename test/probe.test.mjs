@@ -1,6 +1,6 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { probeOne } from "../src/probe.js";
+import { probeOne, probeKinds, aggregateKindResults, isFacebookIp, BROWSER_UA } from "../src/probe.js";
 
 const cands = [{ url: "https://raw.githubusercontent.com/cyqmq/mirrorgate/main/samples/probe-latency.txt" }];
 const mirror = { id: "m1", style: "url", base: "https://mirror.example/", kinds: ["raw"] };
@@ -119,6 +119,115 @@ test("probeOne: a text/plain body carrying the probe marker is usable", async ()
     assert.equal(r.reachable, true);
     assert.equal(r.ok, true, "the real probe sample must pass content verification");
     assert.equal(r.error, "");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: uses a desktop browser User-Agent (WAFs like aaPanel reject bot UAs)", async () => {
+  const orig = globalThis.fetch;
+  let ua = "";
+  globalThis.fetch = async (_url, init) => {
+    ua = (init && init.headers && init.headers["User-Agent"]) || "";
+    return new Response("MirrorGate fixed latency probe sample", { status: 200, headers: { "content-type": "text/plain" } });
+  };
+  try {
+    await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(ua, BROWSER_UA);
+    assert.match(ua, /Mozilla\/5\.0 .*Chrome\//);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeKinds: raw throttled + archive ok is partial (raw unavailable)", async () => {
+  const orig = globalThis.fetch;
+  const multi = { id: "m3", host: "multi.example", style: "url", base: "https://multi.example/", kinds: ["raw", "archive"] };
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("probe-latency")) return res(429, "rate limited", { "content-type": "text/plain" });
+    return res(200, new Uint8Array([0x50, 0x4b, 3, 4]), { "content-type": "application/zip" });
+  };
+  try {
+    const r = await probeKinds(multi, [
+      { kind: "raw", candidates: cands },
+      { kind: "archive", candidates: [{ url: "https://github.com/git/git/archive/refs/tags/v2.43.0.zip" }] },
+    ], { withSpeed: false });
+    assert.equal(r.ok, false);
+    assert.equal(r.reachable, true);
+    assert.equal(r.kindResults.raw.ok, false);
+    assert.equal(r.kindResults.raw.throttled, true);
+    assert.equal(r.kindResults.archive.ok, true);
+    assert.match(r.error, /部分可用（raw 不可用）/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("aggregateKindResults: both kinds ok is the only full ok", () => {
+  const r = aggregateKindResults({
+    raw: { ok: true, reachable: true, latencyMs: 20, status: 200 },
+    archive: { ok: true, reachable: true, latencyMs: 40, status: 200 },
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.error, "");
+  assert.equal(r.latencyMs, 20);
+});
+
+test("DNS/blocked classification helpers", () => {
+  assert.equal(isFacebookIp("31.13.64.35"), true);
+  assert.equal(isFacebookIp("157.240.1.35"), true);
+  assert.equal(isFacebookIp("140.82.112.3"), false);
+  assert.equal(isFacebookIp("not-an-ip"), false);
+});
+
+test("probeOne: NXDOMAIN via DoH is labelled DNS 污染/被阻断, not generic failed", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("dns-query")) {
+      return new Response(JSON.stringify({ Status: 3, Answer: [] }), { status: 200, headers: { "content-type": "application/dns-json" } });
+    }
+    throw new TypeError("network down");
+  };
+  try {
+    const r = await probeOne({ ...mirror, host: "poison.example" }, cands, { withSpeed: false });
+    assert.equal(r.ok, false);
+    assert.equal(r.errorKind, "dns");
+    assert.match(r.error, /DNS 污染\/被阻断/);
+    assert.match(r.error, /NXDOMAIN/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: resolving to a Facebook IP via DoH is labelled DNS 污染/被阻断", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("dns-query")) {
+      return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "31.13.64.35" }] }), { status: 200, headers: { "content-type": "application/dns-json" } });
+    }
+    throw new TypeError("network down");
+  };
+  try {
+    const r = await probeOne({ ...mirror, host: "fb.example" }, cands, { withSpeed: false });
+    assert.equal(r.errorKind, "dns");
+    assert.match(r.error, /Facebook IP/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: clean DNS + TLS/connection failure is blocked, not dns", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("dns-query")) {
+      return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: "140.82.112.3" }] }), { status: 200, headers: { "content-type": "application/dns-json" } });
+    }
+    throw new TypeError("TLS reset");
+  };
+  try {
+    const r = await probeOne({ ...mirror, host: "reset.example" }, cands, { withSpeed: false });
+    assert.equal(r.errorKind, "blocked");
+    assert.match(r.error, /DNS 污染\/被阻断/);
   } finally {
     globalThis.fetch = orig;
   }
