@@ -121,7 +121,19 @@ export async function insertProbe(db, p) {
     .run();
 }
 
-/** Latest probe per mirror, optionally restricted to a lookback window. */
+/**
+ * Latest probe per mirror, optionally restricted to a lookback window.
+ *
+ * The GROUP BY mirror_id HAVING at = MAX(at) pattern makes the planner prefer
+ * the covering index idx_probes_mirror_at and scan EVERY index entry, so the
+ * `at >= since` window never actually bounds the scan — a single call reads the
+ * whole probes index (~1.6M rows over 72h retention). That is what blew the D1
+ * free-plan rows_read quota (the cron runs this every 5 minutes).
+ *
+ * Forcing idx_probes_at turns it into a window-bounded SEARCH (at > ?), so a
+ * 60-minute cron window reads ~1k rows instead of the full index. Measured in
+ * a 1.6M-row local repro: 119ms full scan -> 1.1ms bounded (24h -> 24.8ms).
+ */
 export async function latestPerMirror(db, sinceMs) {
   const rows = await db
     .prepare(
@@ -129,7 +141,7 @@ export async function latestPerMirror(db, sinceMs) {
               latency_ms AS latencyMs, speed_bps AS speedBps, status, error,
               error_kind AS errorKind, kinds_json AS kindsJson,
               server, cf_ray AS cfRay
-       FROM probes
+       FROM probes INDEXED BY idx_probes_at
        WHERE at >= ?1
        GROUP BY mirror_id
        HAVING at = MAX(at)`,
