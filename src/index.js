@@ -241,8 +241,12 @@ async function runProbePass(env, withSpeed) {
   const ids = MIRRORS.map((m) => m.id);
 
   // Previous rows: carry forward kinds not probed this pass, and prioritize
-  // DNS/blocked diagnosis for mirrors that failed last time.
-  const prevRows = await latestPerMirror(env.DB, 0);
+  // DNS/blocked diagnosis for mirrors that failed last time. Use a 60-minute
+  // lookback, NOT the whole table: every mirror gets a fresh raw probe every 5
+  // minutes and archive/web rotate within 25/45 minutes, so the latest row per
+  // mirror is always inside this window. Reading all rows (72h retention) on
+  // every 5-minute pass is what blows the D1 free-plan rows_read quota.
+  const prevRows = await latestPerMirror(env.DB, now - 60 * 60 * 1000);
   const prevById = Object.fromEntries(prevRows.map((r) => [r.id, r]));
 
   const archiveIds = withSpeed ? new Set() : rotatingIds(MIRRORS, ARCHIVE_SLICE, bucket);
@@ -312,7 +316,10 @@ export default {
 
     if (path === "/api/summary") {
       await initSchema(env.DB);
-      const hours = Math.max(1, Math.min(Number(url.searchParams.get("hours") || env.HISTORY_HOURS || 72), 720));
+      // latestPerMirror only needs the newest row per mirror; a 24h window
+      // covers every mirror the monitor touches every 5 minutes and avoids a
+      // 72h table scan on every summary request.
+      const hours = Math.max(1, Math.min(Number(url.searchParams.get("hours") || 24), 720));
       const since = Date.now() - hours * HOUR_MS;
       const rows = await latestPerMirror(env.DB, since);
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
@@ -532,7 +539,10 @@ export default {
     // latency, median speed, and the number of crowd CT-suspect detections).
     if (path === "/api/user-stats") {
       await initSchema(env.DB);
-      const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 7), 30));
+      // Auxiliary crowd signal: 2 days of samples is plenty for a stable p50
+      // and keeps the D1 rows_read quota low (the console polls this on every
+      // load). Cap at 7 so a spammer cannot force a huge scan.
+      const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 2), 7));
       const since = Date.now() - days * 24 * 3600 * 1000;
       const rows = await userProbeStats(env.DB, since);
       const stats = aggregateUserStats(rows, since);
