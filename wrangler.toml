@@ -32,6 +32,11 @@ CATALOG_CHANNEL = "stable"
 # /api/history, /api/user-stats and /api/ingest-stats try the PHP snapshot API
 # first and fall back to D1 on any error/timeout. Leave empty to use D1 only.
 OFFLOAD_API = ""
+# Optional: status-transition alerts. When ALERT_WEBHOOK is set, the cron sends
+# a POST when a mirror newly fails / gets throttled / recovers. Format:
+# generic (default JSON {text}), or dingtalk / feishu / wecom (msgtype text).
+ALERT_WEBHOOK = ""
+ALERT_WEBHOOK_FORMAT = "generic"
 # Optional: KV namespace for the signed-catalog endpoint (/api/catalog).
 # Create once with `npx wrangler kv namespace create CATALOG`, then uncomment:
 [[kv_namespaces]]
@@ -39,6 +44,16 @@ binding = "CATALOG"
 id = "f979937618294b19a324eac76af01eda"
 # NOTE: EXPORT_TOKEN is NOT here. It lives as a Worker secret (set via
 # `npx wrangler secret put EXPORT_TOKEN`) so it never enters the repo.
+
+# Global per-IP rate limiting (Durable Object; falls back to in-memory maps when
+# the binding is absent, e.g. local dev).
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
 
 [assets]
 directory = "public"

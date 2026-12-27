@@ -109,6 +109,11 @@ import {
 import { uploadRateOk, sanitizeReport, aggregateUserStats } from "./user-report.js";
 import { ingestRateOk, sanitizeIngestReport, aggregateIngestStats, computeTrend } from "./phase3.js";
 import { handleCatalogRequest } from "./catalog-endpoint.js";
+import { adminAuthed, adminOverview, adminHtml } from "./admin.js";
+import { doRateOk } from "./rate-limiter.js";
+import { runAlertCheck, statusOfResult } from "./alerts.js";
+
+export { RateLimiter } from "./rate-limiter.js";
 
 const CONCURRENCY = 4;
 const RAW_RETENTION_MS = 7 * 24 * 3600 * 1000; // keep 7 days of raw samples
@@ -602,7 +607,8 @@ export default {
     if (path === "/api/probe-report" && request.method === "POST") {
       await initSchema(env.DB);
       const ip = request.headers.get("CF-Connecting-IP") || "";
-      if (!uploadRateOk(ip)) {
+      const rlProbe = await doRateOk(env, "probe-report", ip, 45, 3600 * 1000);
+      if (rlProbe === false || (rlProbe === null && !uploadRateOk(ip))) {
         return json({ ok: false, error: "rate limited" }, 429);
       }
       let body;
@@ -646,7 +652,8 @@ export default {
     if (path === "/api/ingest" && request.method === "POST") {
       await initSchema(env.DB);
       const ip = request.headers.get("CF-Connecting-IP") || "";
-      if (!ingestRateOk(ip)) {
+      const rlIngest = await doRateOk(env, "ingest", ip, 120, 3600 * 1000);
+      if (rlIngest === false || (rlIngest === null && !ingestRateOk(ip))) {
         return json({ ok: false, error: "rate limited" }, 429, { "cache-control": "no-store" });
       }
       let body;
@@ -682,6 +689,21 @@ export default {
       return handleCatalogRequest(request, env, url);
     }
 
+    // Admin panel + overview API (token = EXPORT_TOKEN or ADMIN_TOKEN).
+    if (path === "/__admin" || path === "/__admin/") {
+      return new Response(adminHtml(), {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" },
+      });
+    }
+    if (path === "/__api/admin/overview") {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
+      if (!adminAuthed(request, env)) {
+        return json({ ok: false, error: "unauthorized" }, 403, { "cache-control": "no-store" });
+      }
+      return json(await adminOverview(env, MIRRORS, probeView), 200, { "cache-control": "no-store" });
+    }
+
     if (path.startsWith("/api/")) {
       return json({ ok: false, error: "not found" }, 404);
     }
@@ -698,6 +720,13 @@ export default {
     const hour = new Date().getUTCHours();
     const minute = new Date().getUTCMinutes();
     const withSpeed = minute >= 15 && minute < 20;
-    ctx.waitUntil(runProbePass(env, withSpeed));
+    ctx.waitUntil(
+      runProbePass(env, withSpeed).then(async (results) => {
+        if (!Array.isArray(results)) return;
+        const map = {};
+        for (const r of results) map[r.id] = statusOfResult(r);
+        await runAlertCheck(env, map);
+      }),
+    );
   },
 };
