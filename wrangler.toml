@@ -30,9 +30,9 @@ SPEED_CRON_HOUR = "15"
 CATALOG_CHANNEL = "stable"
 # Optional: KV namespace for the signed-catalog endpoint (/api/catalog).
 # Create once with `npx wrangler kv namespace create CATALOG`, then uncomment:
-# [[kv_namespaces]]
-# binding = "CATALOG"
-# id = "<returned namespace id>"
+[[kv_namespaces]]
+binding = "CATALOG"
+id = "f979937618294b19a324eac76af01eda"
 # NOTE: EXPORT_TOKEN is NOT here. It lives as a Worker secret (set via
 # `npx wrangler secret put EXPORT_TOKEN`) so it never enters the repo.
 
