@@ -26,6 +26,13 @@ database_id = "873a4b5c-2cd4-4d8f-8423-5f0d2fb91bb5"
 HISTORY_HOURS = "72"
 # Speed pass runs on the "15 * * * *" cron (top of the hour + 15m).
 SPEED_CRON_HOUR = "15"
+# Channel served by GET /api/catalog when ?channel= is omitted.
+CATALOG_CHANNEL = "stable"
+# Optional: KV namespace for the signed-catalog endpoint (/api/catalog).
+# Create once with `npx wrangler kv namespace create CATALOG`, then uncomment:
+# [[kv_namespaces]]
+# binding = "CATALOG"
+# id = "<returned namespace id>"
 # NOTE: EXPORT_TOKEN is NOT here. It lives as a Worker secret (set via
 # `npx wrangler secret put EXPORT_TOKEN`) so it never enters the repo.
 

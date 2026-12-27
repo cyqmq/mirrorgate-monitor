@@ -102,8 +102,13 @@ import {
   getWatermark,
   setWatermark,
   pruneRaw,
+  userRegionStats,
+  insertDownloadReports,
+  downloadStats,
 } from "./db.js";
 import { uploadRateOk, sanitizeReport, aggregateUserStats } from "./user-report.js";
+import { ingestRateOk, sanitizeIngestReport, aggregateIngestStats, computeTrend } from "./phase3.js";
+import { handleCatalogRequest } from "./catalog-endpoint.js";
 
 const CONCURRENCY = 4;
 const RAW_RETENTION_MS = 7 * 24 * 3600 * 1000; // keep 7 days of raw samples
@@ -381,11 +386,47 @@ export default {
 
     if (path === "/api/baseline") {
       await initSchema(env.DB);
-      const rows = await latestPerMirror(env.DB, Date.now() - 24 * HOUR_MS);
+      const nowMs = Date.now();
+      const rows = await latestPerMirror(env.DB, nowMs - 24 * HOUR_MS);
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+      // Phase 3: per-mirror trend (Holt/EWMA over the last 24h of hourly
+      // aggregates) and per-region crowd aggregates (region = CF-IPCountry).
+      const hourlyRows = await hourlySummary(env.DB, nowMs - 24 * HOUR_MS);
+      const seriesById = {};
+      for (const h of hourlyRows) {
+        if (!h || !h.id) continue;
+        (seriesById[h.id] || (seriesById[h.id] = [])).push({
+          hour: h.hour,
+          samples: h.samples,
+          okSamples: h.ok_samples,
+          p50LatencyMs: h.p50_latency_ms,
+          avgSpeedBps: h.avg_speed_bps,
+        });
+      }
+      const regionRows = await userRegionStats(env.DB, nowMs - 2 * 24 * HOUR_MS);
+      const regionsById = {};
+      for (const rg of regionRows) {
+        if (!rg || !rg.id || !rg.region) continue;
+        const samples = Number(rg.samples) || 0;
+        if (samples < 1) continue;
+        const reliability = Math.round(((Number(rg.okSamples) || 0) / samples) * 100) / 100;
+        const lat = Number(rg.avgLatencyMs) || 0;
+        if (!regionsById[rg.id]) regionsById[rg.id] = {};
+        regionsById[rg.id][rg.region] = {
+          samples: samples,
+          reliability: reliability,
+          latencyMs: lat > 0 ? Math.round(lat) : 0,
+          latencyOk: lat > 0,
+          speedOk: false,
+          speedBps: 0,
+          source: "crowd",
+        };
+      }
       const baseline = MIRRORS.map((m) => {
         const p = byId[m.id];
         const v = probeView(p);
+        const trend = computeTrend(seriesById[m.id]);
+        const regions = regionsById[m.id];
         return {
           id: m.id,
           name: m.name || m.host || m.id,
@@ -412,9 +453,11 @@ export default {
           reliability: v.status === "ok" ? 1 : (v.partial ? 0.5 : 0),
           checkedAt: p ? p.at : 0,
           source: "monitor",
+          trend: trend || undefined,
+          regions: regions || undefined,
         };
       });
-      return json({ ok: true, generatedAt: Date.now(), source: "monitor", baseline });
+      return json({ ok: true, generatedAt: nowMs, source: "monitor", baseline });
     }
 
     if (path === "/api/mirrors") {
@@ -547,6 +590,44 @@ export default {
       const rows = await userProbeStats(env.DB, since);
       const stats = aggregateUserStats(rows, since);
       return json({ ok: true, since, days, stats }, 200, { "cache-control": "no-store" });
+    }
+
+    // Phase 3: anonymous download-result ingest (server-side ready; no client
+    // wired yet). Per-IP rate limited, sanitized, stored in D1. Region comes
+    // from Cloudflare's geo header (CF-IPCountry), never the client.
+    if (path === "/api/ingest" && request.method === "POST") {
+      await initSchema(env.DB);
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      if (!ingestRateOk(ip)) {
+        return json({ ok: false, error: "rate limited" }, 429, { "cache-control": "no-store" });
+      }
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ ok: false, error: "invalid json" }, 400); }
+      if (!body || !Array.isArray(body.reports) || body.reports.length === 0) {
+        return json({ ok: false, error: "reports[] required" }, 400);
+      }
+      const now = Date.now();
+      const region = request.headers.get("CF-IPCountry") || "";
+      const reports = body.reports.slice(0, 50).map((r) => sanitizeIngestReport(r, now, { region })).filter(Boolean);
+      if (!reports.length) return json({ ok: false, error: "no valid reports" }, 400);
+      const accepted = await insertDownloadReports(env.DB, reports);
+      return json({ ok: true, accepted }, 200, { "cache-control": "no-store" });
+    }
+
+    // Aggregated anonymous download statistics (auxiliary signal).
+    if (path === "/api/ingest-stats") {
+      await initSchema(env.DB);
+      const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 2), 7));
+      const since = Date.now() - days * 24 * 3600 * 1000;
+      const rows = await downloadStats(env.DB, since);
+      const stats = aggregateIngestStats(rows);
+      return json({ ok: true, since, days, stats }, 200, { "cache-control": "no-store" });
+    }
+
+    // Signed remote catalog distribution (KV, ETag/304; GitHub Releases is the
+    // other channel). Put requires the monitor EXPORT_TOKEN bearer secret.
+    if (path === "/api/catalog") {
+      return handleCatalogRequest(request, env, url);
     }
 
     if (path.startsWith("/api/")) {

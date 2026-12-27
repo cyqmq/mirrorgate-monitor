@@ -40,3 +40,19 @@ CREATE TABLE IF NOT EXISTS archive_watermark (
   key TEXT PRIMARY KEY,
   value INTEGER NOT NULL
 );
+
+
+-- Phase 3: anonymous download-result ingest (auxiliary signal).
+CREATE TABLE IF NOT EXISTS download_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mirror_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  ok INTEGER NOT NULL,
+  latency_ms INTEGER,
+  bytes INTEGER NOT NULL DEFAULT 0,
+  region TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_download_reports_mirror_at ON download_reports (mirror_id, at DESC);
+CREATE INDEX IF NOT EXISTS idx_download_reports_at ON download_reports (at DESC);

@@ -61,6 +61,21 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_user_probe_mirror_at ON user_probe_reports (mirror_id, at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_user_probe_at ON user_probe_reports (at DESC)`,
+  // Anonymous download-result ingest (Phase 3): success/failure, latency, bytes,
+  // mirror id. Region comes from CF-IPCountry. Auxiliary signal only.
+  `CREATE TABLE IF NOT EXISTS download_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mirror_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    ok INTEGER NOT NULL,
+    latency_ms INTEGER,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    region TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT ''
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_download_reports_mirror_at ON download_reports (mirror_id, at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_download_reports_at ON download_reports (at DESC)`,
 ];
 
 // Probes deployed before the server/cf_ray columns existed need a one-off ALTER.
@@ -221,6 +236,58 @@ export async function userProbeStats(db, sinceMs) {
               latency_ms AS latencyMs, speed_bps AS speedBps, conn_failed AS connFailed,
               ct_suspect AS ctSuspect, region
        FROM user_probe_reports
+       WHERE at >= ?1`,
+    )
+    .bind(sinceMs)
+    .all();
+  return rows.results || [];
+}
+
+/** Per-mirror, per-region crowd aggregates (bounded grouped scan). */
+export async function userRegionStats(db, sinceMs) {
+  const rows = await db
+    .prepare(
+      `SELECT mirror_id AS id, region, COUNT(*) AS samples,
+              SUM(ok) AS okSamples,
+              AVG(CASE WHEN latency_ms > 0 THEN latency_ms END) AS avgLatencyMs
+       FROM user_probe_reports
+       WHERE at >= ?1 AND region != ''
+       GROUP BY mirror_id, region`,
+    )
+    .bind(sinceMs)
+    .all();
+  return rows.results || [];
+}
+
+/** Insert anonymous download-result reports (Phase 3 ingest). */
+export async function insertDownloadReports(db, reports) {
+  const stmt = db.prepare(
+    `INSERT INTO download_reports (mirror_id, at, ok, latency_ms, bytes, region, source, error)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+  );
+  await db.batch(
+    reports.map((r) =>
+      stmt.bind(
+        r.mirrorId,
+        r.at,
+        r.ok ? 1 : 0,
+        r.latencyMs == null ? null : r.latencyMs,
+        r.bytes || 0,
+        r.region || "",
+        r.source || "",
+        r.error || "",
+      ),
+    ),
+  );
+  return reports.length;
+}
+
+/** Download-result rows within a lookback for aggregation. */
+export async function downloadStats(db, sinceMs) {
+  const rows = await db
+    .prepare(
+      `SELECT mirror_id AS id, at, ok, latency_ms AS latencyMs, bytes
+       FROM download_reports
        WHERE at >= ?1`,
     )
     .bind(sinceMs)
