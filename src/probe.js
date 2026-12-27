@@ -242,6 +242,13 @@ export async function probeOne(mirror, candidates, opts = {}) {
   const serverHeader = res.headers.get("server") || "";
   const cfRay = res.headers.get("cf-ray") || "";
   const contentType = (res.headers.get("content-type") || "").toLowerCase();
+  // "形态嗅探" (OctoJet-style): a download/raw mirror that answers with an HTML
+  // error page or a JSON limit/block body (WAF, 429/403 page, login wall) is not
+  // serving the file at all, even on a 200 — it must not be reported usable.
+  // The web kind legitimately returns HTML and the api kind returns JSON, so
+  // only non-web / non-api kinds get the guard.
+  const htmlIsFake = rawOk && !throttled && contentType.includes("text/html") && kind !== "web";
+  const jsonIsFake = rawOk && !throttled && contentType.includes("application/json") && kind !== "api";
   // 伪 200 detection: a degraded keep-alive endpoint (e.g. gh.acmsz.top)
   // answers the probe URL with 200 + "ok" (text/plain), while a real mirror
   // forwarding probe-latency.txt returns the marker. Only verify textual
@@ -249,7 +256,13 @@ export async function probeOne(mirror, candidates, opts = {}) {
   // check. A body that fails the marker is not usable, never speed-probed.
   let contentOk = true;
   let contentError = "";
-  if (rawOk && !throttled && contentType.includes("text/plain")) {
+  if (htmlIsFake || jsonIsFake) {
+    contentOk = false;
+    contentError = htmlIsFake
+      ? "返回的是网页（HTML），非镜像内容"
+      : "返回的是 JSON（限流/错误页），非镜像内容";
+    if (res.body) await res.body.cancel().catch(() => {});
+  } else if (rawOk && !throttled && contentType.includes("text/plain")) {
     const prefix = await readTextPrefix(res, PROBE_SNIFF_BYTES);
     if (!prefix.includes(PROBE_CONTENT_MARKER)) {
       contentOk = false;
@@ -281,7 +294,23 @@ export async function probeOne(mirror, candidates, opts = {}) {
       speedError = e && e.name === "AbortError" ? "速度采样超时" : "速度采样失败";
     }
     if (sres) {
-      const sOk = sres.status >= 200 && sres.status < 400;
+      // Range-integrity gate (OctoJet-style): we asked for bytes 0..N-1. A 206
+      // must carry a matching Content-Range starting at 0, and 416 means the
+      // mirror could not serve the slice at all. A 200 with a Range request is
+      // a mirror that ignores Range and streams the whole body — still usable
+      // (we only read the first slice), so we do not reject it, just measure.
+      let sOk = sres.status >= 200 && sres.status < 400;
+      let rangeErr = "";
+      if (sOk && sres.status === 206) {
+        const cr = (sres.headers.get("content-range") || "").toLowerCase();
+        if (!cr.startsWith("bytes 0-")) {
+          sOk = false;
+          rangeErr = "Content-Range 不匹配（" + (cr || "缺失") + "）";
+        }
+      } else if (sOk && sres.status === 416) {
+        sOk = false;
+        rangeErr = "Range 请求被拒绝（HTTP 416）";
+      }
       if (sOk && sres.body) {
         try {
           const reader = sres.body.getReader();
@@ -305,7 +334,7 @@ export async function probeOne(mirror, candidates, opts = {}) {
           speedError = e && e.name === "AbortError" ? "速度采样超时" : "读取响应失败";
         }
       } else {
-        speedError = "速度请求被拒绝（HTTP " + sres.status + "）";
+        speedError = rangeErr || "速度请求被拒绝（HTTP " + sres.status + "）";
       }
     }
     clearTimeout(spdTimer);

@@ -83,6 +83,59 @@ test("probeOne: tiny speed body is reported as unmeasurable", async () => {
   }
 });
 
+test("probeOne: a 206 with a mismatched Content-Range fails the range gate", async () => {
+  const orig = globalThis.fetch;
+  const body = new Uint8Array(256 * 1024).fill(0x61);
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return res(calls === 1 ? 200 : 206, calls === 1 ? "ok" : body, {
+      "content-range": "bytes 100-262243/262144", // starts at 100, not 0
+      "accept-ranges": "bytes",
+    });
+  };
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: true });
+    assert.equal(r.speedBps, 0);
+    assert.match(r.error, /Content-Range 不匹配/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: a 416 Range rejection is reported, not a silent zero", async () => {
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return res(calls === 1 ? 200 : 416, calls === 1 ? "ok" : "range not satisfiable");
+  };
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: true });
+    assert.equal(r.speedBps, 0);
+    assert.match(r.error, /416/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: a 200 to a Range request (server ignores Range) is still usable", async () => {
+  const orig = globalThis.fetch;
+  const body = new Uint8Array(256 * 1024).fill(0x61);
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return res(200, calls === 1 ? "ok" : body, { "accept-ranges": "none" });
+  };
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: true });
+    assert.equal(r.ok, true);
+    assert.ok(r.speedBps > 0, "a 200 body is measurable even if Range is ignored");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 test("probeOne: unsupported mirror returns error without fetching", async () => {
   let calls = 0;
   const orig = globalThis.fetch;
@@ -119,6 +172,61 @@ test("probeOne: a text/plain body carrying the probe marker is usable", async ()
     assert.equal(r.reachable, true);
     assert.equal(r.ok, true, "the real probe sample must pass content verification");
     assert.equal(r.error, "");
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: a 200 HTML error page is not usable for a download/raw kind", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response("<html><body>rate limited</body></html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: true });
+    assert.equal(r.reachable, true);
+    assert.equal(r.ok, false, "an HTML error page must fail content verification");
+    assert.equal(r.errorKind, "content");
+    assert.equal(r.speedBps, 0, "a fake page must never be speed-probed");
+    assert.match(r.error, /网页/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: a 200 JSON limit/block body is not usable for a download/raw kind", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: "rate limited" }), { status: 200, headers: { "content-type": "application/json" } });
+  try {
+    const r = await probeOne(mirror, cands, { withSpeed: false });
+    assert.equal(r.ok, false);
+    assert.equal(r.errorKind, "content");
+    assert.match(r.error, /JSON/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: an archive mirror serving an HTML page is not usable", async () => {
+  const orig = globalThis.fetch;
+  const archiveMirror = { id: "m4", style: "url", base: "https://a.example/", kinds: ["archive"] };
+  globalThis.fetch = async () => new Response("<html>404</html>", { status: 200, headers: { "content-type": "text/html" } });
+  try {
+    const r = await probeOne(archiveMirror, [{ url: "https://github.com/git/git/archive/refs/tags/v2.43.0.zip" }], { withSpeed: false, kind: "archive" });
+    assert.equal(r.ok, false);
+    assert.equal(r.errorKind, "content");
+    assert.match(r.error, /网页/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test("probeOne: the web kind legitimately serves HTML and is not flagged", async () => {
+  const orig = globalThis.fetch;
+  const webMirror = { id: "m5", style: "url", base: "https://w.example/", kinds: ["web"] };
+  globalThis.fetch = async () => new Response("<html><body>repo page</body></html>", { status: 200, headers: { "content-type": "text/html" } });
+  try {
+    const r = await probeOne(webMirror, [{ url: "https://github.com/cloudflare/workers-rs" }], { withSpeed: false, kind: "web" });
+    assert.equal(r.ok, true, "HTML is the correct body for a repo-page probe");
+    assert.equal(r.errorKind, "");
   } finally {
     globalThis.fetch = orig;
   }
