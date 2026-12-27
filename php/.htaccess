@@ -1,0 +1,11 @@
+# Route every non-file request through index.php (Apache / InfinityFree).
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>
+
+# Snapshots are JSON; keep them compact and cacheable by the edge.
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>

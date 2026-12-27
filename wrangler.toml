@@ -28,6 +28,10 @@ HISTORY_HOURS = "72"
 SPEED_CRON_HOUR = "15"
 # Channel served by GET /api/catalog when ?channel= is omitted.
 CATALOG_CHANNEL = "stable"
+# Optional: PHP read-offload base URL (e.g. https://your-php-host/mg). When set,
+# /api/history, /api/user-stats and /api/ingest-stats try the PHP snapshot API
+# first and fall back to D1 on any error/timeout. Leave empty to use D1 only.
+OFFLOAD_API = ""
 # Optional: KV namespace for the signed-catalog endpoint (/api/catalog).
 # Create once with `npx wrangler kv namespace create CATALOG`, then uncomment:
 [[kv_namespaces]]

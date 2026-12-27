@@ -25,7 +25,10 @@
  *
  *   node tools/sync-to-mysql.mjs [--dry-run]
  */
+import { createHash } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve4, resolve6 } from "node:dns/promises";
+import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
 
 const api = process.env.MONITOR_API;
@@ -264,5 +267,59 @@ if (!dryRun && maxHour > data.afterHour) {
   const cj = await c.json();
   if (!cj.ok) throw new Error("commit failed: " + JSON.stringify(cj));
 }
+// ---- Phase 4: JSON snapshots for the PHP read-offload host ----
+// Stores the same JSON the monitor's read endpoints return (baseline,
+// user-stats, ingest-stats, history, signed catalog) so a PHP/MySQL host can
+// serve them without touching D1 or the monitor Worker. Also written to
+// php/data/*.json for the zero-config file-based PHP deployment.
+await conn.query(`
+  CREATE TABLE IF NOT EXISTS mirrorgate_snapshots (
+    name VARCHAR(64) NOT NULL PRIMARY KEY,
+    body LONGTEXT NOT NULL,
+    etag VARCHAR(80) NOT NULL DEFAULT '',
+    updated_at BIGINT NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+`);
+
+const snapshots = [];
+async function snapshot(name, path, validate) {
+  try {
+    const r = await fetch(api + path, {
+      headers: { accept: "application/json", "user-agent": "mirrorgate-sync/1.0" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) { console.log("snapshot " + name + ": HTTP " + r.status + " (skipped)"); return; }
+    const text = await r.text();
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { console.log("snapshot " + name + ": bad JSON (skipped)"); return; }
+    if (validate && !validate(obj)) { console.log("snapshot " + name + ": validation failed (skipped)"); return; }
+    snapshots.push({ name, text, etag: '"' + createHash("sha256").update(text).digest("hex") + '"' });
+  } catch (e) {
+    console.log("snapshot " + name + ": " + (e && e.message ? e.message : e));
+  }
+}
+await snapshot("baseline", "/api/baseline", (o) => o && o.ok && Array.isArray(o.baseline));
+await snapshot("user-stats", "/api/user-stats?days=2", (o) => o && o.ok && o.stats);
+await snapshot("ingest-stats", "/api/ingest-stats?days=2", (o) => o && o.ok && o.stats);
+await snapshot("history-72h", "/api/history?hours=72", (o) => o && o.ok && o.series);
+await snapshot("catalog", "/api/catalog", (o) => o && o.meta && Array.isArray(o.mirrors) && o.signature);
+
+if (!dryRun && snapshots.length) {
+  const now2 = Date.now();
+  for (const s of snapshots) {
+    await conn.query(
+      `INSERT INTO mirrorgate_snapshots (name, body, etag, updated_at) VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE body = VALUES(body), etag = VALUES(etag), updated_at = VALUES(updated_at)`,
+      [s.name, s.text, s.etag, now2],
+    );
+    console.log("snapshot " + s.name + ": " + s.text.length + " bytes etag " + s.etag.slice(0, 20) + "...");
+  }
+  const dataDir = fileURLToPath(new URL("../php/data/", import.meta.url));
+  await mkdir(dataDir, { recursive: true });
+  for (const s of snapshots) await writeFile(dataDir + s.name + ".json", s.text);
+  await writeFile(dataDir + "etags.json", JSON.stringify(Object.fromEntries(snapshots.map((s) => [s.name, s.etag])), null, 2));
+  console.log("wrote " + snapshots.length + " snapshot files to php/data/");
+}
+
 await conn.end();
 console.log(dryRun ? "dry-run complete" : "synced mirrors + hourly, committed up to hour " + maxHour);

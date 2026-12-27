@@ -125,6 +125,41 @@ function json(data, status = 200, extra = {}) {
   });
 }
 
+// Short-lived in-isolate cache for expensive read-only aggregates (trend /
+// regions / crowd stats) so repeated console/router polls do not re-scan D1
+// rows on every request (rows_read budget).
+const auxCache = new Map();
+const AUX_TTL_MS = 90 * 1000;
+async function cachedAux(key, fn) {
+  const now = Date.now();
+  const hit = auxCache.get(key);
+  if (hit && now - hit.at < AUX_TTL_MS) return hit.value;
+  const value = await fn();
+  auxCache.set(key, { at: now, value });
+  if (auxCache.size > 64) auxCache.clear();
+  return value;
+}
+
+// Optional read offload to the PHP/MySQL host (env.OFFLOAD_API): try the PHP
+// snapshot API first; any error/timeout returns null so the caller falls back
+// to D1. Keeps the monitor Worker's D1 rows_read and invocation cost down.
+async function offloadFetch(env, pathWithQuery) {
+  const base = env && typeof env.OFFLOAD_API === "string" ? env.OFFLOAD_API.trim().replace(/\/+$/, "") : "";
+  if (!base) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2500);
+  try {
+    const res = await fetch(base + pathWithQuery, { headers: { accept: "application/json" }, signal: ctl.signal });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const body = await res.json();
+    return body && body.ok === true ? body : null;
+  } catch (e) {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
 function corsHeaders(req) {
   const origin = req.headers.get("Origin") || "";
   return {
@@ -362,9 +397,11 @@ export default {
     }
 
     if (path === "/api/history") {
-      await initSchema(env.DB);
       const mirror = url.searchParams.get("mirror") || "";
       const hours = Math.max(1, Math.min(Number(url.searchParams.get("hours") || env.HISTORY_HOURS || 72), 720));
+      const off = await offloadFetch(env, "/api/history?mirror=" + encodeURIComponent(mirror) + "&hours=" + hours);
+      if (off) return json(off);
+      await initSchema(env.DB);
       const since = Date.now() - hours * HOUR_MS;
       const rows = await hourlySummary(env.DB, since);
       const byMirror = {};
@@ -391,37 +428,43 @@ export default {
       const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
       // Phase 3: per-mirror trend (Holt/EWMA over the last 24h of hourly
       // aggregates) and per-region crowd aggregates (region = CF-IPCountry).
-      const hourlyRows = await hourlySummary(env.DB, nowMs - 24 * HOUR_MS);
-      const seriesById = {};
-      for (const h of hourlyRows) {
-        if (!h || !h.id) continue;
-        (seriesById[h.id] || (seriesById[h.id] = [])).push({
-          hour: h.hour,
-          samples: h.samples,
-          okSamples: h.ok_samples,
-          p50LatencyMs: h.p50_latency_ms,
-          avgSpeedBps: h.avg_speed_bps,
-        });
-      }
-      const regionRows = await userRegionStats(env.DB, nowMs - 2 * 24 * HOUR_MS);
-      const regionsById = {};
-      for (const rg of regionRows) {
-        if (!rg || !rg.id || !rg.region) continue;
-        const samples = Number(rg.samples) || 0;
-        if (samples < 1) continue;
-        const reliability = Math.round(((Number(rg.okSamples) || 0) / samples) * 100) / 100;
-        const lat = Number(rg.avgLatencyMs) || 0;
-        if (!regionsById[rg.id]) regionsById[rg.id] = {};
-        regionsById[rg.id][rg.region] = {
-          samples: samples,
-          reliability: reliability,
-          latencyMs: lat > 0 ? Math.round(lat) : 0,
-          latencyOk: lat > 0,
-          speedOk: false,
-          speedBps: 0,
-          source: "crowd",
-        };
-      }
+      // Both are expensive scans, so cache the computed maps for 90s per isolate.
+      const aux = await cachedAux("baseline-aux", async () => {
+        const hourlyRows = await hourlySummary(env.DB, Date.now() - 24 * HOUR_MS);
+        const seriesById = {};
+        for (const h of hourlyRows) {
+          if (!h || !h.id) continue;
+          (seriesById[h.id] || (seriesById[h.id] = [])).push({
+            hour: h.hour,
+            samples: h.samples,
+            okSamples: h.ok_samples,
+            p50LatencyMs: h.p50_latency_ms,
+            avgSpeedBps: h.avg_speed_bps,
+          });
+        }
+        const regionRows = await userRegionStats(env.DB, Date.now() - 2 * 24 * HOUR_MS);
+        const regionsById = {};
+        for (const rg of regionRows) {
+          if (!rg || !rg.id || !rg.region) continue;
+          const samples = Number(rg.samples) || 0;
+          if (samples < 1) continue;
+          const reliability = Math.round(((Number(rg.okSamples) || 0) / samples) * 100) / 100;
+          const lat = Number(rg.avgLatencyMs) || 0;
+          if (!regionsById[rg.id]) regionsById[rg.id] = {};
+          regionsById[rg.id][rg.region] = {
+            samples: samples,
+            reliability: reliability,
+            latencyMs: lat > 0 ? Math.round(lat) : 0,
+            latencyOk: lat > 0,
+            speedOk: false,
+            speedBps: 0,
+            source: "crowd",
+          };
+        }
+        return { seriesById, regionsById };
+      });
+      const seriesById = aux.seriesById;
+      const regionsById = aux.regionsById;
       const baseline = MIRRORS.map((m) => {
         const p = byId[m.id];
         const v = probeView(p);
@@ -581,15 +624,20 @@ export default {
     // the console/status page as an auxiliary reference (sample size, p50/p95
     // latency, median speed, and the number of crowd CT-suspect detections).
     if (path === "/api/user-stats") {
-      await initSchema(env.DB);
       // Auxiliary crowd signal: 2 days of samples is plenty for a stable p50
       // and keeps the D1 rows_read quota low (the console polls this on every
-      // load). Cap at 7 so a spammer cannot force a huge scan.
+      // load). Cap at 7 so a spammer cannot force a huge scan. Optional PHP
+      // offload first, then a 90s in-isolate cache around the D1 scan.
       const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 2), 7));
-      const since = Date.now() - days * 24 * 3600 * 1000;
-      const rows = await userProbeStats(env.DB, since);
-      const stats = aggregateUserStats(rows, since);
-      return json({ ok: true, since, days, stats }, 200, { "cache-control": "no-store" });
+      const off = await offloadFetch(env, "/api/user-stats?days=" + days);
+      if (off) return json(off, 200, { "cache-control": "no-store" });
+      await initSchema(env.DB);
+      const payload = await cachedAux("user-stats:" + days, async () => {
+        const since = Date.now() - days * 24 * 3600 * 1000;
+        const rows = await userProbeStats(env.DB, since);
+        return { ok: true, since, days, stats: aggregateUserStats(rows, since) };
+      });
+      return json(payload, 200, { "cache-control": "no-store" });
     }
 
     // Phase 3: anonymous download-result ingest (server-side ready; no client
@@ -616,12 +664,16 @@ export default {
 
     // Aggregated anonymous download statistics (auxiliary signal).
     if (path === "/api/ingest-stats") {
-      await initSchema(env.DB);
       const days = Math.max(1, Math.min(Number(url.searchParams.get("days") || 2), 7));
-      const since = Date.now() - days * 24 * 3600 * 1000;
-      const rows = await downloadStats(env.DB, since);
-      const stats = aggregateIngestStats(rows);
-      return json({ ok: true, since, days, stats }, 200, { "cache-control": "no-store" });
+      const off = await offloadFetch(env, "/api/ingest-stats?days=" + days);
+      if (off) return json(off, 200, { "cache-control": "no-store" });
+      await initSchema(env.DB);
+      const payload = await cachedAux("ingest-stats:" + days, async () => {
+        const since = Date.now() - days * 24 * 3600 * 1000;
+        const rows = await downloadStats(env.DB, since);
+        return { ok: true, since, days, stats: aggregateIngestStats(rows) };
+      });
+      return json(payload, 200, { "cache-control": "no-store" });
     }
 
     // Signed remote catalog distribution (KV, ETag/304; GitHub Releases is the
